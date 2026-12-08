@@ -8,3 +8,8 @@ Selection rule lives in AGENTS.md. Lower priority runs first. A `doing` task bea
 - status: done
 - priority: 10
 - acceptance: The installer, adapters, and checks exist, and bash scripts/test-install.sh passes.
+
+### T2 - Slim adapters to Claude, Cursor, and Codex
+- status: done
+- priority: 20
+- acceptance: Extra tool adapters are gone. The installer and checks cover Claude Code, Cursor, Codex via AGENTS.md, and .agents/. bash scripts/test-install.sh passes.

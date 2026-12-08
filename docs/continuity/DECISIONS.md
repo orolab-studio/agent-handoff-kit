@@ -11,21 +11,28 @@ Newest decisions stay with the older ones. Do not delete an entry. Mark it `supe
 
 ## D2 - Symlink when the tool would otherwise miss the protocol
 - date: 2026-12-08
-- status: accepted
+- status: superseded by D5
 - context: Zed uses the first matching instruction file and stops. `.windsurfrules` and `.github/copilot-instructions.md` are checked before AGENTS.md. Copilot Chat on several IDEs, Amazon Q, and Junie's first lookup do not reliably inline root AGENTS.md by themselves.
 - decision: `.windsurfrules`, `.github/copilot-instructions.md`, `.junie/AGENTS.md`, and `.amazonq/rules/continuity.md` are symlinks to AGENTS.md.
 - consequences: Tools that also read root AGENTS.md receive the same bytes twice. That costs context and does not create a second copy that can drift.
 
 ## D3 - No second native file when the tool already reads AGENTS.md
 - date: 2026-12-08
-- status: accepted
+- status: superseded by D5
 - context: Qwen Code, Crush, Kilo, and OpenCode treat extra filenames (QWEN.md, CRUSH.md, CONTEXT.md, a duplicate CLAUDE.md body) as more instructions, not as aliases.
 - decision: Do not add QWEN.md, CRUSH.md, CONTEXT.md, AGENT.md, `.cursorrules`, or `.kilocoderules`. CLAUDE.md and GEMINI.md stay one import plus the pointer paragraph, because Claude Code and Gemini CLI need that import to see AGENTS.md at all.
 - consequences: Those tools follow AGENTS.md. A short CLAUDE.md or GEMINI.md may also be attached. It does not repeat the protocol.
 
 ## D4 - Trae needs a settings toggle for the full protocol
 - date: 2026-12-08
-- status: accepted
+- status: superseded by D5
 - context: Trae always loads `.trae/rules/`. It loads AGENTS.md only after Include AGENTS.md in the context is enabled. A symlink would not carry Trae's `alwaysApply` frontmatter.
 - decision: `.trae/rules/continuity.md` is a pointer with `alwaysApply: true`. The README tells the human to turn the AGENTS.md import on.
 - consequences: Until that toggle is on, Trae has the pointer and the file paths, not the full protocol text.
+
+## D5 - Adapters only for Claude Code, Cursor, and Codex
+- date: 2026-12-08
+- status: accepted
+- context: The owner asked to drop tool-specific folders outside Claude Code, Cursor (Grok Build), and Codex. The earlier adapters added a file per tool.
+- decision: Keep root AGENTS.md (the protocol, and what Codex reads), CLAUDE.md with .claude/skills symlinks, .cursor/rules, and shared skills in .agents/. Do not add a .codex directory. Do not install an adapter for any other tool. Tools that already read AGENTS.md still work.
+- consequences: D2, D3, and D4 are superseded. A pointer stays only in CLAUDE.md and .cursor/rules/continuity.mdc. Skill symlinks stay under .claude/skills/.

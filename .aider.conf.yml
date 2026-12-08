@@ -1,5 +1,0 @@
-# Aider does not auto-load instruction files. `read` loads these at session start.
-read:
-  - AGENTS.md
-  - docs/continuity/STATUS.md
-  - docs/continuity/NOW.md

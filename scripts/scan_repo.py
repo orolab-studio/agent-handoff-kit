@@ -174,14 +174,6 @@ def instruction_files(root: Path) -> list[str]:
     names = [
         "AGENTS.md",
         "CLAUDE.md",
-        "GEMINI.md",
-        "QWEN.md",
-        "CRUSH.md",
-        ".cursorrules",
-        ".windsurfrules",
-        ".goosehints",
-        ".github/copilot-instructions.md",
-        ".aider.conf.yml",
     ]
     return [name for name in names if (root / name).exists()]
 
