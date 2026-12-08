@@ -25,7 +25,8 @@ Drop the kit into a new or existing repo. The next agent, whichever tool it is, 
 ## Non-goals
 
 - A hosted service, account, or database.
-- A framework or application stack. The kit is files and shell scripts.
+- A framework or application stack. The kit is files, a small Node installer, and shell scripts.
+- Publishing this kit to the npm registry. `npx` installs it from the private GitHub repository.
 - Replacing a product's own README or an instruction file the project already had.
 
 ## Constraints
@@ -34,6 +35,7 @@ Drop the kit into a new or existing repo. The next agent, whichever tool it is, 
 - Install never overwrites an existing file. An existing `AGENTS.md` keeps its text and receives the protocol once, at the bottom.
 - Shipped adapters are Claude Code (`CLAUDE.md` plus `.claude/skills` symlinks), Cursor (`.cursor/rules`), and Codex (root `AGENTS.md` only). Other tools that already read `AGENTS.md` get no extra file.
 - Lint and format skip tools the project does not have. Git hooks and agent hooks call shared scripts and do not add a tool folder beyond `.claude`, `.cursor`, `.agents`, and `.github`.
+- The primary install command is `npx github:thiendev2109/agent-handoff-kit`. It needs git access to this private repository. There is no build step and no npm publish.
 
 ## Open questions
 

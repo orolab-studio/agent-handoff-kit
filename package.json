@@ -1,0 +1,34 @@
+{
+  "name": "agent-handoff-kit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Install the continuity kit from GitHub. This package is not published to the npm registry.",
+  "bin": {
+    "agent-handoff-kit": "bin/cli.js"
+  },
+  "files": [
+    "AGENTS.md",
+    "CLAUDE.md",
+    "README.md",
+    "install.sh",
+    ".gitignore",
+    ".markdownlint.yaml",
+    ".agents",
+    ".claude",
+    ".cursor",
+    ".githooks",
+    ".github",
+    "bin",
+    "docs",
+    "scripts",
+    "templates"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thiendev2109/agent-handoff-kit.git"
+  },
+  "license": "UNLICENSED"
+}

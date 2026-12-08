@@ -2,6 +2,14 @@
 
 Newest entries go at the top. Do not rewrite older entries.
 
+## 2026-12-08T15:05Z - cursor
+
+- did: Added an npx installer (`bin/cli.js`, private `package.json` 0.1.0, no prepare script). It runs `install.sh` when bash exists and copies with Node otherwise. Symlinks are recreated from `templates/symlinks.txt` because npm pack stores them as regular files. Ignore patterns ship in `templates/gitignore.txt` because npm renames a packed `.gitignore` to `.npmignore`. Existing files are still skipped, and `core.hooksPath` is set only when empty. README lists `npx github:thiendev2109/agent-handoff-kit` first. `bash scripts/test-install.sh` passed, including pack, empty-dir install, existing AGENTS.md/CLAUDE.md, flattened symlinks, and the Node fallback. No claude, cursor-agent, or codex binary was on PATH, so there was no headless agent session.
+- half_done: none
+- blockers: none
+- exact_next: Do not invent work. The kit installs with npx github:thiendev2109/agent-handoff-kit. If the human pastes a product idea, bootstrap it.
+- commits: pending
+
 ## 2026-12-08T09:10Z - cursor
 
 - did: Added stack-agnostic lint and format, .githooks, shared agent hooks, and role prompts for planner, implementer, tester, reviewer, debugger, and handoff. Claude and Cursor configs call .agents/hooks. Codex stays a snippet in templates/codex-hooks.json. bash scripts/test-install.sh passed.

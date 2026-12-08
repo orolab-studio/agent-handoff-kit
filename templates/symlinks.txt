@@ -1,0 +1,19 @@
+# Installed as symlinks even when the packed tarball stored a regular file.
+# relative-path <whitespace> link-text
+.claude/skills/continue ../../.agents/skills/continue
+.claude/skills/handoff ../../.agents/skills/handoff
+.claude/skills/plan ../../.agents/skills/plan
+.claude/skills/bootstrap ../../.agents/skills/bootstrap
+.claude/skills/roles ../../.agents/skills/roles
+.claude/agents/planner.md ../../.agents/agents/planner.md
+.claude/agents/implementer.md ../../.agents/agents/implementer.md
+.claude/agents/tester.md ../../.agents/agents/tester.md
+.claude/agents/reviewer.md ../../.agents/agents/reviewer.md
+.claude/agents/debugger.md ../../.agents/agents/debugger.md
+.claude/agents/handoff.md ../../.agents/agents/handoff.md
+.cursor/agents/planner.md ../../.agents/agents/planner.md
+.cursor/agents/implementer.md ../../.agents/agents/implementer.md
+.cursor/agents/tester.md ../../.agents/agents/tester.md
+.cursor/agents/reviewer.md ../../.agents/agents/reviewer.md
+.cursor/agents/debugger.md ../../.agents/agents/debugger.md
+.cursor/agents/handoff.md ../../.agents/agents/handoff.md
