@@ -189,6 +189,29 @@ for role in planner implementer tester reviewer debugger handoff; do
   check_link ".cursor/agents/$role.md" "../../.agents/agents/$role.md"
 done
 
+if [[ ! -f templates/symlinks.txt ]]; then
+  err "missing templates/symlinks.txt"
+else
+  while read -r path target || [[ -n "${path:-}" ]]; do
+    [[ -z "${path:-}" || "${path:0:1}" == "#" ]] && continue
+    check_link "$path" "$target"
+    if [[ -f templates/install-files.txt ]] && ! grep -F -x -q "$path" templates/install-files.txt; then
+      err "$path is missing from templates/install-files.txt"
+    fi
+  done < templates/symlinks.txt
+fi
+
+if [[ ! -f templates/install-files.txt ]]; then
+  err "missing templates/install-files.txt"
+fi
+
+while IFS= read -r link; do
+  [[ -z "$link" ]] && continue
+  if [[ ! -f templates/symlinks.txt ]] || ! grep -F -x -q -- "$link $(readlink "$link")" templates/symlinks.txt; then
+    err "symlink $link is not listed in templates/symlinks.txt"
+  fi
+done < <(find .claude .cursor -type l | sort)
+
 for file in \
   docs/continuity/VISION.md \
   docs/continuity/STATUS.md \

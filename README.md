@@ -8,16 +8,24 @@ The protocol is only in [`AGENTS.md`](AGENTS.md). That file is also what Codex r
 
 ## New idea
 
-Clone the kit from GitHub, or open https://github.com/thiendev2109/agent-handoff-kit and choose **Use this template** to start a new repository from it.
+The primary install does not need a clone. The repository is private, so `npx` can read it only when your git credentials can clone `github.com/thiendev2109/agent-handoff-kit` (an HTTPS credential helper or an SSH key). Nothing is published to the npm registry, and the package has no build step.
 
 ```bash
-git clone https://github.com/thiendev2109/agent-handoff-kit.git && bash agent-handoff-kit/install.sh --target ../my-app --idea "a shared grocery list for one household"
+npx github:thiendev2109/agent-handoff-kit --target ../my-app --idea "a shared grocery list for one household"
 ```
 
-From a checkout you already have:
+Add `--yes` in a script so npx does not ask before installing. `--force` replaces kit files that are already in the target. It still does not replace `AGENTS.md`: the original text stays, and the protocol is appended once.
+
+From a checkout you already have, the same installer is:
 
 ```bash
 bash install.sh --target ../my-app --idea "a shared grocery list for one household"
+```
+
+A packed tarball installs the same way. Use a relative path; npx treats an absolute `.tgz` path as a program to execute:
+
+```bash
+npx --yes ./agent-handoff-kit-0.1.0.tgz --target ../my-app --idea "a shared grocery list for one household"
 ```
 
 Then open `../my-app` in any agent and say `continue` or `làm tiếp`. The first task is to turn that sentence into a spec and a backlog. Product code waits until that task is done, unless you asked the agent to build in the same turn.
@@ -33,8 +41,10 @@ bash install.sh --reseed --idea "a shared grocery list for one household"
 ## Existing project
 
 ```bash
-git clone https://github.com/thiendev2109/agent-handoff-kit.git && bash agent-handoff-kit/install.sh --target /path/to/your/repo
+npx github:thiendev2109/agent-handoff-kit --target /path/to/your/repo
 ```
+
+From a checkout: `bash install.sh --target /path/to/your/repo`.
 
 The script copies kit files that are missing. It does not overwrite a file that is already there. If `AGENTS.md` exists, your text stays and the protocol is appended once. If `CLAUDE.md` exists, it is left untouched and the script warns you: Claude Code will ignore `AGENTS.md` until the first line of that file is `@AGENTS.md`.
 
@@ -43,10 +53,14 @@ The installer scans the repo (README, manifests, recent commits) and writes `doc
 Run it again any time. A second run skips everything it already installed.
 
 ```bash
-bash install.sh --dry-run --target .
+npx github:thiendev2109/agent-handoff-kit --dry-run --target .
 ```
 
-A lone `curl` of `install.sh` is not enough: the script copies sibling files from the kit checkout. Clone https://github.com/thiendev2109/agent-handoff-kit, then point `--target` at the project. You can also use GitHub **Use this template** on that repository to create a new repo that already contains the kit. There is no published `npx` package.
+`bin/cli.js` runs `bash install.sh` when bash is on `PATH`. Without bash, the same program copies the files with Node. Both paths skip existing files, append the protocol to an existing `AGENTS.md` only once, and set `git config core.hooksPath .githooks` only when that setting is empty. Python 3 is still required to seed `docs/continuity/`.
+
+npm may unpack `.claude/skills`, `.claude/agents`, and `.cursor/agents` as ordinary files. The installer still writes those paths as symlinks into `.agents/`. npm also renames a packed `.gitignore` to `.npmignore`, so the patterns it merges come from `templates/gitignore.txt`.
+
+A lone `curl` of `install.sh` is not enough: the script copies sibling files from the kit. Use the `npx github:...` command above, or clone https://github.com/thiendev2109/agent-handoff-kit and point `--target` at the project. You can also use GitHub **Use this template** on that repository to create a new repo that already contains the kit.
 
 ## What you say to an agent
 
@@ -146,6 +160,8 @@ The check fails if the protocol shows up outside `AGENTS.md`, if a pointer drops
 ## File tree
 
 ```text
+package.json              npx metadata; private, not published
+bin/cli.js                npx entry; runs install.sh when bash exists
 AGENTS.md                 canonical protocol, also what Codex reads
 CLAUDE.md                 @AGENTS.md import + pointer
 .claude/settings.json     Claude Code hooks
@@ -165,6 +181,9 @@ docs/continuity/{VISION,STATUS,BACKLOG,NOW,DECISIONS,HANDOFF,README}.md
 docs/SOURCES.md
 templates/adapter-pointer.md
 templates/codex-hooks.json
+templates/install-files.txt
+templates/symlinks.txt
+templates/gitignore.txt
 scripts/{install,check-continuity,test-install,scan_repo,seed_state,select_next,quality,lint,format,secret-scan}.sh|.py
 ```
 
@@ -172,9 +191,10 @@ scripts/{install,check-continuity,test-install,scan_repo,seed_state,select_next,
 
 Bộ kit này để agent nào mở repo cũng tiếp tục được việc, không cần giải thích lại.
 
-- Lấy kit: `git clone https://github.com/thiendev2109/agent-handoff-kit.git`, hoặc trên GitHub chọn **Use this template**
-- Ý tưởng mới: `git clone https://github.com/thiendev2109/agent-handoff-kit.git && bash agent-handoff-kit/install.sh --target ../du-an --idea "ý tưởng bằng lời thường"`
-- Repo có sẵn: `bash install.sh --target .` — không ghi đè file đã tồn tại
+- Lấy kit: `npx github:thiendev2109/agent-handoff-kit --target <thư-mục>`. Repo đang private, nên git phải đọc được GitHub. Không có gói trên npm.
+- Ý tưởng mới: `npx github:thiendev2109/agent-handoff-kit --target ../du-an --idea "ý tưởng bằng lời thường"`
+- Cách khác, sau khi clone: `bash install.sh --target ../du-an`
+- Repo có sẵn: `npx github:thiendev2109/agent-handoff-kit --target .` — không ghi đè file đã tồn tại
 - Trong agent, gõ `làm tiếp` hoặc `continue`
 - Tool không tự đọc file thì dán: `Read AGENTS.md and follow it. Then read docs/continuity/STATUS.md and docs/continuity/NOW.md and do that task.`
 

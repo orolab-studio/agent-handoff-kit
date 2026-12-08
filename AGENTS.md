@@ -121,3 +121,13 @@ Roles live once in `.agents/agents/` (planner, implementer, tester, reviewer, de
 - Do not mark a task done when acceptance is still false.
 - Do not leave `NOW.md` pointing at a done task.
 - Do not delete prior handoff or decision entries. Supersede decisions. Prepend handoffs.
+
+## Install
+
+Primary install, without cloning:
+
+```bash
+npx github:thiendev2109/agent-handoff-kit --target <dir> [--idea "text"] [--force]
+```
+
+The GitHub repository is private, so that command needs git credentials that can read it. The package is not published to npm. From a checkout, `bash install.sh` does the same install. Both refuse to overwrite an existing file, and both set `core.hooksPath` only when it is empty. Details are in `README.md`.

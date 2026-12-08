@@ -18,3 +18,8 @@ Selection rule lives in AGENTS.md. Lower priority runs first. A `doing` task bea
 - status: done
 - priority: 30
 - acceptance: install.sh copies lint, .githooks, agent hooks, and role symlinks without overwriting files. check-continuity.sh parses the hook configs. bash scripts/test-install.sh passes.
+
+### T4 - Add an npx installer
+- status: done
+- priority: 40
+- acceptance: `npx --yes ./agent-handoff-kit-0.1.0.tgz --target <dir>` installs into an empty directory and into a directory that already has AGENTS.md and CLAUDE.md. Existing files are not overwritten. Symlinks are recreated when the tarball flattened them. core.hooksPath is set only when empty. bash scripts/test-install.sh passes. README lists the npx command first.

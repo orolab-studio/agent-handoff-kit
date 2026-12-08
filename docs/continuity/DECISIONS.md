@@ -43,3 +43,10 @@ Newest decisions stay with the older ones. Do not delete an entry. Mark it `supe
 - context: The owner asked for stack-agnostic lint, versioned git hooks, and the current hook and subagent systems for Claude Code, Cursor, and Codex, without a new tool folder.
 - decision: scripts/lint.sh and scripts/format.sh skip tools that are not installed. Git hooks live in .githooks/ and install.sh sets core.hooksPath only when it is empty. Hook behavior lives in .agents/hooks/. Claude and Cursor configs call those scripts. Codex gets templates/codex-hooks.json instead of a .codex directory. Role prompts live in .agents/agents/ and are symlinked into .claude/agents/ and .cursor/agents/. Tester and reviewer run before handoff.
 - consequences: CONTINUITY_SKIP_HOOKS=1 skips the git hooks. A missing linter does not fail a commit. Codex native agents stay opt-in.
+
+## D7 - npx installs from GitHub and recreates symlinks
+- date: 2026-12-08
+- status: accepted
+- context: The kit should install with `npx github:thiendev2109/agent-handoff-kit` without a manual clone and without publishing to npm. npm pack may store `.claude/skills`, `.claude/agents`, and `.cursor/agents` as ordinary files. Windows may not have bash.
+- decision: `bin/cli.js` is the package bin. It runs `bash install.sh` when bash is on PATH, and otherwise copies the kit with Node. Both paths read `templates/install-files.txt` and `templates/symlinks.txt`, and those paths are always installed as symlinks. Existing files are skipped. `core.hooksPath` is set only when it is empty. `package.json` is `private`. There is no prepare script.
+- consequences: The private GitHub repository stays the install source, so git must be able to clone it. Python 3 is still required to seed `docs/continuity`. The Node fallback copies a symlink target only when the OS refuses to create the symlink. npm install renames a packed `.gitignore` to `.npmignore`, so the patterns that get merged live in `templates/gitignore.txt`.

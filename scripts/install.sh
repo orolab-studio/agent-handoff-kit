@@ -62,67 +62,7 @@ if [[ "$TARGET" == "$KIT" && "$RESEED" -eq 0 ]]; then
   exit 0
 fi
 
-ITEMS=(
-  AGENTS.md
-  CLAUDE.md
-  .github/workflows/continuity.yml
-  .cursor/rules/continuity.mdc
-  .agents/skills/continue/SKILL.md
-  .agents/skills/handoff/SKILL.md
-  .agents/skills/plan/SKILL.md
-  .agents/skills/bootstrap/SKILL.md
-  .agents/skills/roles/SKILL.md
-  .claude/skills/continue
-  .claude/skills/handoff
-  .claude/skills/plan
-  .claude/skills/bootstrap
-  .claude/skills/roles
-  .claude/settings.json
-  .claude/agents/planner.md
-  .claude/agents/implementer.md
-  .claude/agents/tester.md
-  .claude/agents/reviewer.md
-  .claude/agents/debugger.md
-  .claude/agents/handoff.md
-  .cursor/hooks.json
-  .cursor/agents/planner.md
-  .cursor/agents/implementer.md
-  .cursor/agents/tester.md
-  .cursor/agents/reviewer.md
-  .cursor/agents/debugger.md
-  .cursor/agents/handoff.md
-  .agents/agents/planner.md
-  .agents/agents/implementer.md
-  .agents/agents/tester.md
-  .agents/agents/reviewer.md
-  .agents/agents/debugger.md
-  .agents/agents/handoff.md
-  .agents/hooks/hooklib.py
-  .agents/hooks/session-start.sh
-  .agents/hooks/pre-tool.sh
-  .agents/hooks/post-edit.sh
-  .agents/hooks/stop-handoff.sh
-  .githooks/pre-commit
-  .githooks/commit-msg
-  .githooks/pre-push
-  scripts/check-continuity.sh
-  scripts/select_next.py
-  scripts/scan_repo.py
-  scripts/seed_state.py
-  scripts/install.sh
-  scripts/test-install.sh
-  scripts/quality.sh
-  scripts/lint.sh
-  scripts/format.sh
-  scripts/secret-scan.sh
-  templates/adapter-pointer.md
-  templates/codex-hooks.json
-  .markdownlint.yaml
-  docs/continuity/README.md
-  docs/SOURCES.md
-  install.sh
-  README.md
-)
+ITEMS=()
 
 had_claude=0
 had_agents=0
@@ -150,10 +90,116 @@ append_protocol() {
   echo "append AGENTS.md (existing file kept, protocol added)"
 }
 
+load_items() {
+  local file="$KIT/templates/install-files.txt"
+  local line
+  if [[ ! -f "$file" ]]; then
+    echo "error: kit is missing templates/install-files.txt" >&2
+    exit 1
+  fi
+  ITEMS=()
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line#"${line%%[![:space:]]*}"}"
+    line="${line%"${line##*[![:space:]]}"}"
+    [[ -z "$line" || "${line:0:1}" == "#" ]] && continue
+    ITEMS+=("$line")
+  done < "$file"
+  if [[ "${#ITEMS[@]}" -eq 0 ]]; then
+    echo "error: templates/install-files.txt is empty" >&2
+    exit 1
+  fi
+}
+
+# Lexical normalizer. Intermediate directories do not need to exist, which
+# matters when npm pack omitted a symlink and left no directory behind.
+normalize_path() {
+  (
+    set -f
+    local p="$1"
+    local -a stack=()
+    local part
+    local IFS=/
+    # shellcheck disable=SC2086
+    for part in $p; do
+      case "$part" in
+        ''|.) ;;
+        ..)
+          if [[ ${#stack[@]} -gt 0 ]]; then
+            unset 'stack[${#stack[@]}-1]'
+          fi
+          ;;
+        *) stack+=("$part") ;;
+      esac
+    done
+    if [[ ${#stack[@]} -eq 0 ]]; then
+      printf '/\n'
+      return
+    fi
+    IFS=/
+    printf '/%s\n' "${stack[*]}"
+  )
+}
+
+expected_symlink() {
+  local rel="$1"
+  local file="$KIT/templates/symlinks.txt"
+  local path target
+  [[ -f "$file" ]] || return 1
+  while read -r path target || [[ -n "${path:-}" ]]; do
+    [[ -z "${path:-}" || "${path:0:1}" == "#" ]] && continue
+    if [[ "$path" == "$rel" ]]; then
+      printf '%s\n' "$target"
+      return 0
+    fi
+  done < "$file"
+  return 1
+}
+
 copy_item() {
   local rel="$1"
   local src="$KIT/$rel"
   local dest="$TARGET/$rel"
+  local link_target=""
+  if link_target="$(expected_symlink "$rel")"; then
+    case "$link_target" in
+      /*)
+        echo "error: symlink target for $rel must be relative" >&2
+        exit 1
+        ;;
+    esac
+    local resolved
+    resolved="$(normalize_path "$KIT/$(dirname "$rel")/$link_target")"
+    case "$resolved" in
+      "$KIT"/*) ;;
+      *)
+        echo "error: symlink target for $rel escapes the kit" >&2
+        exit 1
+        ;;
+    esac
+    if [[ ! -e "$resolved" ]]; then
+      echo "error: kit is missing symlink target for $rel ($link_target)" >&2
+      exit 1
+    fi
+    if [[ -e "$dest" || -L "$dest" ]]; then
+      if [[ "$FORCE" -eq 0 ]]; then
+        echo "skip $rel (exists)"
+        return
+      fi
+      if [[ "$DRY" -eq 1 ]]; then
+        echo "would replace $rel"
+        return
+      fi
+      rm -rf "$dest"
+    fi
+    if [[ "$DRY" -eq 1 ]]; then
+      echo "would link $rel -> $link_target"
+      return
+    fi
+    mkdir -p "$(dirname "$dest")"
+    ln -s "$link_target" "$dest"
+    echo "link $rel -> $link_target"
+    return
+  fi
   if [[ ! -e "$src" && ! -L "$src" ]]; then
     echo "error: kit is missing $rel" >&2
     exit 1
@@ -193,7 +239,13 @@ copy_item() {
 
 merge_gitignore() {
   local dest="$TARGET/.gitignore"
-  local src="$KIT/.gitignore"
+  # npm install renames a packed .gitignore to .npmignore, so the patterns
+  # live in a normal file that survives npx.
+  local src="$KIT/templates/gitignore.txt"
+  if [[ ! -f "$src" ]]; then
+    echo "error: kit is missing templates/gitignore.txt" >&2
+    exit 1
+  fi
   if [[ ! -f "$dest" ]]; then
     if [[ "$DRY" -eq 1 ]]; then
       echo "would copy .gitignore"
@@ -257,6 +309,11 @@ SCAN_JSON="$(mktemp)"
 python3 "$KIT/scripts/scan_repo.py" "$TARGET" > "$SCAN_JSON"
 echo "scan: wrote $(wc -c < "$SCAN_JSON" | tr -d ' ') bytes"
 
+if [[ ! -f "$KIT/templates/symlinks.txt" ]]; then
+  echo "error: kit is missing templates/symlinks.txt" >&2
+  exit 1
+fi
+load_items
 for rel in "${ITEMS[@]}"; do
   copy_item "$rel"
 done
