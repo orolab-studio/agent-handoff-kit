@@ -71,17 +71,53 @@ ITEMS=(
   .agents/skills/handoff/SKILL.md
   .agents/skills/plan/SKILL.md
   .agents/skills/bootstrap/SKILL.md
+  .agents/skills/roles/SKILL.md
   .claude/skills/continue
   .claude/skills/handoff
   .claude/skills/plan
   .claude/skills/bootstrap
+  .claude/skills/roles
+  .claude/settings.json
+  .claude/agents/planner.md
+  .claude/agents/implementer.md
+  .claude/agents/tester.md
+  .claude/agents/reviewer.md
+  .claude/agents/debugger.md
+  .claude/agents/handoff.md
+  .cursor/hooks.json
+  .cursor/agents/planner.md
+  .cursor/agents/implementer.md
+  .cursor/agents/tester.md
+  .cursor/agents/reviewer.md
+  .cursor/agents/debugger.md
+  .cursor/agents/handoff.md
+  .agents/agents/planner.md
+  .agents/agents/implementer.md
+  .agents/agents/tester.md
+  .agents/agents/reviewer.md
+  .agents/agents/debugger.md
+  .agents/agents/handoff.md
+  .agents/hooks/hooklib.py
+  .agents/hooks/session-start.sh
+  .agents/hooks/pre-tool.sh
+  .agents/hooks/post-edit.sh
+  .agents/hooks/stop-handoff.sh
+  .githooks/pre-commit
+  .githooks/commit-msg
+  .githooks/pre-push
   scripts/check-continuity.sh
   scripts/select_next.py
   scripts/scan_repo.py
   scripts/seed_state.py
   scripts/install.sh
   scripts/test-install.sh
+  scripts/quality.sh
+  scripts/lint.sh
+  scripts/format.sh
+  scripts/secret-scan.sh
   templates/adapter-pointer.md
+  templates/codex-hooks.json
+  .markdownlint.yaml
   docs/continuity/README.md
   docs/SOURCES.md
   install.sh
@@ -191,6 +227,29 @@ merge_gitignore() {
   fi
 }
 
+enable_hooks() {
+  if ! git -C "$TARGET" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    echo "skip core.hooksPath (not a git repository)"
+    return
+  fi
+  local current
+  current="$(git -C "$TARGET" config --get core.hooksPath || true)"
+  if [[ -z "$current" ]]; then
+    if [[ "$DRY" -eq 1 ]]; then
+      echo "would set core.hooksPath .githooks"
+      return
+    fi
+    git -C "$TARGET" config core.hooksPath .githooks
+    echo "set core.hooksPath .githooks"
+    return
+  fi
+  if [[ "$current" == ".githooks" ]]; then
+    echo "skip core.hooksPath (already .githooks)"
+    return
+  fi
+  echo "warning: core.hooksPath is $current; left unchanged"
+}
+
 echo "kit: $KIT"
 echo "target: $TARGET"
 
@@ -202,6 +261,7 @@ for rel in "${ITEMS[@]}"; do
   copy_item "$rel"
 done
 merge_gitignore
+enable_hooks
 
 if [[ -f "$TARGET/docs/continuity/STATUS.md" && "$RESEED" -eq 0 ]]; then
   echo "skip state (docs/continuity/STATUS.md exists; pass --reseed to replace the six state files)"

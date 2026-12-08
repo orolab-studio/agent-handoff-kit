@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "bash .agents/hooks/session-start.sh cursor"
+      }
+    ],
+    "beforeShellExecution": [
+      {
+        "command": "bash .agents/hooks/pre-tool.sh cursor"
+      }
+    ],
+    "beforeReadFile": [
+      {
+        "command": "bash .agents/hooks/pre-tool.sh cursor"
+      }
+    ],
+    "afterFileEdit": [
+      {
+        "command": "bash .agents/hooks/post-edit.sh cursor"
+      }
+    ],
+    "postToolUse": [
+      {
+        "command": "bash .agents/hooks/post-edit.sh cursor",
+        "matcher": "Edit|Write"
+      }
+    ],
+    "stop": [
+      {
+        "command": "bash .agents/hooks/stop-handoff.sh cursor",
+        "loop_limit": 1
+      }
+    ]
+  }
+}

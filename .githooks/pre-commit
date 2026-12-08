@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Format and lint staged files, scan them for secrets, then check continuity.
+set -euo pipefail
+
+if [[ -n "${CONTINUITY_SKIP_HOOKS:-}" ]]; then
+  echo "continuity hooks skipped"
+  exit 0
+fi
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+files=()
+while IFS= read -r -d '' path; do
+  files+=("$path")
+done < <(git diff --cached --name-only --diff-filter=ACMR -z)
+
+if [[ "${#files[@]}" -gt 0 ]]; then
+  bash scripts/format.sh --files "${files[@]}"
+  bash scripts/lint.sh --files "${files[@]}"
+  bash scripts/secret-scan.sh --files "${files[@]}"
+  git add -- "${files[@]}"
+fi
+
+bash scripts/check-continuity.sh

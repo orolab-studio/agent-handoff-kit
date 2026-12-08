@@ -33,6 +33,7 @@ Drop the kit into a new or existing repo. The next agent, whichever tool it is, 
 - `AGENTS.md` is the only copy of the protocol.
 - Install never overwrites an existing file. An existing `AGENTS.md` keeps its text and receives the protocol once, at the bottom.
 - Shipped adapters are Claude Code (`CLAUDE.md` plus `.claude/skills` symlinks), Cursor (`.cursor/rules`), and Codex (root `AGENTS.md` only). Other tools that already read `AGENTS.md` get no extra file.
+- Lint and format skip tools the project does not have. Git hooks and agent hooks call shared scripts and do not add a tool folder beyond `.claude`, `.cursor`, `.agents`, and `.github`.
 
 ## Open questions
 

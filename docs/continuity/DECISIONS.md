@@ -36,3 +36,10 @@ Newest decisions stay with the older ones. Do not delete an entry. Mark it `supe
 - context: The owner asked to drop tool-specific folders outside Claude Code, Cursor (Grok Build), and Codex. The earlier adapters added a file per tool.
 - decision: Keep root AGENTS.md (the protocol, and what Codex reads), CLAUDE.md with .claude/skills symlinks, .cursor/rules, and shared skills in .agents/. Do not add a .codex directory. Do not install an adapter for any other tool. Tools that already read AGENTS.md still work.
 - consequences: D2, D3, and D4 are superseded. A pointer stays only in CLAUDE.md and .cursor/rules/continuity.mdc. Skill symlinks stay under .claude/skills/.
+
+## D6 - Lint, git hooks, and agent hooks share one implementation
+- date: 2026-12-08
+- status: accepted
+- context: The owner asked for stack-agnostic lint, versioned git hooks, and the current hook and subagent systems for Claude Code, Cursor, and Codex, without a new tool folder.
+- decision: scripts/lint.sh and scripts/format.sh skip tools that are not installed. Git hooks live in .githooks/ and install.sh sets core.hooksPath only when it is empty. Hook behavior lives in .agents/hooks/. Claude and Cursor configs call those scripts. Codex gets templates/codex-hooks.json instead of a .codex directory. Role prompts live in .agents/agents/ and are symlinked into .claude/agents/ and .cursor/agents/. Tester and reviewer run before handoff.
+- consequences: CONTINUITY_SKIP_HOOKS=1 skips the git hooks. A missing linter does not fail a commit. Codex native agents stay opt-in.

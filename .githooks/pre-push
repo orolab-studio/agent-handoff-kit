@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Run the test command recorded in docs/continuity/STATUS.md. Skip when it is none.
+set -euo pipefail
+
+if [[ -n "${CONTINUITY_SKIP_HOOKS:-}" ]]; then
+  echo "continuity hooks skipped"
+  exit 0
+fi
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+status="docs/continuity/STATUS.md"
+if [[ ! -f "$status" ]]; then
+  echo "pre-push: no STATUS.md, skipping tests"
+  exit 0
+fi
+
+cmd="$(sed -n 's/^- test: //p' "$status" | head -n 1)"
+if [[ -z "$cmd" || "$cmd" == "none" || "$cmd" == "unknown" ]]; then
+  echo "pre-push: no test command, skipping"
+  exit 0
+fi
+
+echo "pre-push: $cmd"
+bash -lc "$cmd"

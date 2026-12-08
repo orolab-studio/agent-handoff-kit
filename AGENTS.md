@@ -65,6 +65,8 @@ Selection:
 
 Do this before you stop, including after a one-word `continue`:
 
+- Run the tester role (`.agents/agents/tester.md`) on the `build`, `lint`, and `test` commands in `STATUS.md`.
+- Run the reviewer role (`.agents/agents/reviewer.md`) on the diff. Do not mark the task done while a reviewer finding is still open.
 - Prepend an entry to `HANDOFF.md` (newest at the top).
 - Update `STATUS.md`: `updated`, `health`, `active_task`, `next_action`.
 - Point `NOW.md` at the new next task, or `none`.
@@ -106,6 +108,8 @@ Match the repository. Do not add a framework, package manager, or service the re
 These mean "run this protocol" when the human does not name different work: `continue`, `cont`, `làm tiếp`, `lam tiep`, `tiep tuc`, `next`, `keep going`.
 
 `/continue`, `/handoff`, `/plan`, and `/bootstrap` are thin wrappers. The steps stay in this file.
+
+Roles live once in `.agents/agents/` (planner, implementer, tester, reviewer, debugger, handoff). Claude Code loads them from `.claude/agents/`. Cursor loads them from `.cursor/agents/`. Codex has no `.codex` folder in this kit: read the same markdown, or use the TOML shape in `docs/SOURCES.md`. The `roles` skill points at those files.
 
 - `/plan` updates vision, backlog, decisions, and `NOW.md` only. It does not change product code.
 - `/handoff` stops implementation and writes the end-of-session updates.

@@ -114,14 +114,79 @@ check_link .claude/skills/continue ../../.agents/skills/continue
 check_link .claude/skills/handoff ../../.agents/skills/handoff
 check_link .claude/skills/plan ../../.agents/skills/plan
 check_link .claude/skills/bootstrap ../../.agents/skills/bootstrap
+check_link .claude/skills/roles ../../.agents/skills/roles
 
-for skill in continue handoff plan bootstrap; do
+for skill in continue handoff plan bootstrap roles; do
   if [[ ! -f ".agents/skills/$skill/SKILL.md" ]]; then
     err "missing .agents/skills/$skill/SKILL.md"
   fi
   if [[ -L ".claude/skills/$skill" && ! -f ".claude/skills/$skill/SKILL.md" ]]; then
     err ".claude/skills/$skill does not resolve to a SKILL.md"
   fi
+done
+
+for hook in \
+  .githooks/pre-commit \
+  .githooks/commit-msg \
+  .githooks/pre-push \
+  .agents/hooks/session-start.sh \
+  .agents/hooks/pre-tool.sh \
+  .agents/hooks/post-edit.sh \
+  .agents/hooks/stop-handoff.sh \
+  scripts/lint.sh \
+  scripts/format.sh \
+  scripts/secret-scan.sh
+do
+  if [[ ! -f "$hook" ]]; then
+    err "missing $hook"
+  elif [[ ! -x "$hook" ]]; then
+    err "$hook is not executable"
+  fi
+done
+
+if [[ ! -f .agents/hooks/hooklib.py ]]; then
+  err "missing .agents/hooks/hooklib.py"
+fi
+
+parse_json() {
+  local path="$1"
+  if [[ ! -f "$path" ]]; then
+    err "missing $path"
+    return
+  fi
+  if ! python3 - "$path" <<'PY'
+import json, sys
+from pathlib import Path
+json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+PY
+  then
+    err "$path is not valid JSON"
+  fi
+}
+
+parse_json .claude/settings.json
+parse_json .cursor/hooks.json
+parse_json templates/codex-hooks.json
+
+if [[ -f .claude/settings.json ]] && ! grep -F -q '.agents/hooks/' .claude/settings.json; then
+  err ".claude/settings.json does not call .agents/hooks"
+fi
+if [[ -f .cursor/hooks.json ]] && ! grep -F -q '.agents/hooks/' .cursor/hooks.json; then
+  err ".cursor/hooks.json does not call .agents/hooks"
+fi
+if [[ -f templates/codex-hooks.json ]] && ! grep -F -q '.agents/hooks/' templates/codex-hooks.json; then
+  err "templates/codex-hooks.json does not call .agents/hooks"
+fi
+if [[ -e .codex || -L .codex ]]; then
+  err "Codex project config must stay a snippet, not a .codex directory"
+fi
+
+for role in planner implementer tester reviewer debugger handoff; do
+  if [[ ! -f ".agents/agents/$role.md" ]]; then
+    err "missing .agents/agents/$role.md"
+  fi
+  check_link ".claude/agents/$role.md" "../../.agents/agents/$role.md"
+  check_link ".cursor/agents/$role.md" "../../.agents/agents/$role.md"
 done
 
 for file in \
