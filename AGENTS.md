@@ -1,0 +1,119 @@
+<!-- continuity-protocol-canonical -->
+
+# Continuity protocol
+
+This file is the only copy of the protocol. Other instruction files either symlink here or point here. Edit this file, then update state under `docs/continuity/`.
+
+A human may only say `continue` or `làm tiếp`. That is a complete assignment: run the session below.
+
+Disk wins over chat memory, summaries, and tool "memory" features.
+
+## Read first
+
+Read these before editing anything else:
+
+1. `docs/continuity/STATUS.md`
+2. `docs/continuity/NOW.md`
+3. `docs/continuity/BACKLOG.md`
+4. The newest entry in `docs/continuity/HANDOFF.md`
+5. `docs/continuity/VISION.md` when the task touches what the product is
+6. `docs/continuity/DECISIONS.md` when the code and a decision disagree
+
+## Next task
+
+Tasks in `BACKLOG.md` look like this:
+
+```markdown
+### T12 - Short title
+- status: ready
+- priority: 20
+- acceptance: What must be true when this is done.
+```
+
+`status` is `ready`, `doing`, `blocked`, or `done`. `priority` is an integer. Lower runs first.
+
+Selection:
+
+- If any task is `doing`, continue the one with the lowest priority. Do not start another task.
+- Otherwise take the `ready` task with the lowest priority.
+- Tie-break with the smaller task number.
+- Ignore `blocked` and `done`.
+- If nothing qualifies, invent no work. Say the backlog is empty.
+
+`NOW.md` has `- task: T12` or `- task: none`. That id must match this rule. If it does not, fix `NOW.md` first, name the mismatch in the handoff, then do the task the rule selected.
+
+`STATUS.md` field `active_task` must name that same id (`none` when the backlog has no next task).
+
+## Session
+
+### Start
+
+- Read the files above.
+- Run the `build`, `test`, and `lint` commands listed under Commands in `STATUS.md`. Skip a line that says `unknown` or `none`.
+- If a command is missing, detect one from the repo (`package.json` scripts, `Makefile`, `pyproject.toml`, `Cargo.toml`, `go.mod`, `composer.json`) and record the command you actually ran.
+- If there is no build or test, write that in `STATUS.md` and continue.
+- If `health` is `red`, fix the failing check before product work, unless the selected task is that fix.
+
+### During
+
+- One logical change per commit. Mention the task id in the commit message.
+- Set the task to `doing` when you start it and `done` only when its acceptance is true.
+- Append a decision when you choose between real options or reverse an earlier decision. Mark the old one `superseded by D<n>`.
+- If you are blocked, set `blocked`, write the blocker on the task and in the handoff, and stop. Do not jump to the next task unless the human told you to switch.
+
+### End
+
+Do this before you stop, including after a one-word `continue`:
+
+- Prepend an entry to `HANDOFF.md` (newest at the top).
+- Update `STATUS.md`: `updated`, `health`, `active_task`, `next_action`.
+- Point `NOW.md` at the new next task, or `none`.
+- Commit the state files with the work. If the work commit already exists, make a follow-up commit for the state.
+
+Handoff shape:
+
+```markdown
+## 2026-12-08T00:00Z - <tool name>
+
+- did: What landed.
+- half_done: What is partial, or none.
+- blockers: What stopped the work, or none.
+- exact_next: The same action as NOW.md.
+- commits: short shas or none.
+```
+
+## Bootstrap
+
+Run this when `phase` is `bootstrap`, or when `VISION.md` has a raw idea and the spec sections are still unwritten.
+
+- Rewrite the raw idea into one-liner, audience, problem, outcome, non-goals, constraints, and open questions. Do not invent scope the idea does not support. Put guesses under open questions.
+- Replace the backlog with small `ready` tasks. The first implementation task must be something a later session can finish on its own.
+- Set `phase` to `building`, point `NOW.md` at the first ready task, and write a handoff.
+- Do not write product code in the bootstrap step unless the human asked you to build in the same turn.
+
+If the human pastes a new idea, put it under Raw idea and bootstrap.
+
+## Seeded repos
+
+When `phase` is `seeded`, the installer scan is unverified. The first task is to correct `VISION.md` and the Commands section against the repo. Do that before feature work.
+
+## Stack
+
+Match the repository. Do not add a framework, package manager, or service the repo does not already use. Do not overwrite an instruction file you did not create. If a native file already existed at install time, `STATUS.md` lists what was left untouched.
+
+## Trigger words
+
+These mean "run this protocol" when the human does not name different work: `continue`, `cont`, `làm tiếp`, `lam tiep`, `tiep tuc`, `next`, `keep going`.
+
+`/continue`, `/handoff`, `/plan`, and `/bootstrap` are thin wrappers. The steps stay in this file.
+
+- `/plan` updates vision, backlog, decisions, and `NOW.md` only. It does not change product code.
+- `/handoff` stops implementation and writes the end-of-session updates.
+- `/bootstrap` runs the bootstrap section.
+
+## Do not
+
+- Do not copy this protocol into another instruction file.
+- Do not mark a task done when acceptance is still false.
+- Do not leave `NOW.md` pointing at a done task.
+- Do not delete prior handoff or decision entries. Supersede decisions. Prepend handoffs.

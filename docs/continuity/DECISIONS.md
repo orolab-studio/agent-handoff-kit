@@ -1,0 +1,31 @@
+# Decisions
+
+Newest decisions stay with the older ones. Do not delete an entry. Mark it `superseded by D<n>`.
+
+## D1 - AGENTS.md is the only protocol
+- date: 2026-12-08
+- status: accepted
+- context: Every coding agent has its own instruction filename. Copying the protocol into each one guarantees drift.
+- decision: The session protocol is written once, in the root AGENTS.md. Other files either symlink to it or contain the shared pointer paragraph.
+- consequences: A change to the protocol is a change to AGENTS.md. The check script fails if the protocol sentinel appears anywhere else, or if a pointer drops the shared paragraph.
+
+## D2 - Symlink when the tool would otherwise miss the protocol
+- date: 2026-12-08
+- status: accepted
+- context: Zed uses the first matching instruction file and stops. `.windsurfrules` and `.github/copilot-instructions.md` are checked before AGENTS.md. Copilot Chat on several IDEs, Amazon Q, and Junie's first lookup do not reliably inline root AGENTS.md by themselves.
+- decision: `.windsurfrules`, `.github/copilot-instructions.md`, `.junie/AGENTS.md`, and `.amazonq/rules/continuity.md` are symlinks to AGENTS.md.
+- consequences: Tools that also read root AGENTS.md receive the same bytes twice. That costs context and does not create a second copy that can drift.
+
+## D3 - No second native file when the tool already reads AGENTS.md
+- date: 2026-12-08
+- status: accepted
+- context: Qwen Code, Crush, Kilo, and OpenCode treat extra filenames (QWEN.md, CRUSH.md, CONTEXT.md, a duplicate CLAUDE.md body) as more instructions, not as aliases.
+- decision: Do not add QWEN.md, CRUSH.md, CONTEXT.md, AGENT.md, `.cursorrules`, or `.kilocoderules`. CLAUDE.md and GEMINI.md stay one import plus the pointer paragraph, because Claude Code and Gemini CLI need that import to see AGENTS.md at all.
+- consequences: Those tools follow AGENTS.md. A short CLAUDE.md or GEMINI.md may also be attached. It does not repeat the protocol.
+
+## D4 - Trae needs a settings toggle for the full protocol
+- date: 2026-12-08
+- status: accepted
+- context: Trae always loads `.trae/rules/`. It loads AGENTS.md only after Include AGENTS.md in the context is enabled. A symlink would not carry Trae's `alwaysApply` frontmatter.
+- decision: `.trae/rules/continuity.md` is a pointer with `alwaysApply: true`. The README tells the human to turn the AGENTS.md import on.
+- consequences: Until that toggle is on, Trae has the pointer and the file paths, not the full protocol text.
