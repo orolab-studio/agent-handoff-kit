@@ -12,5 +12,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Install shellcheck and markdownlint
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+          sudo npm install -g markdownlint-cli
+      - name: Lint scripts and markdown
+        run: bash scripts/lint.sh
       - name: Continuity invariants and install tests
         run: bash scripts/test-install.sh

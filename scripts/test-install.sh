@@ -190,4 +190,79 @@ bash "$ROOT/install.sh" --dry-run --target "$dry" >/dev/null
 [[ "$(cat "$dry/keep.txt")" == "keep" ]] || fail "dry-run touched keep.txt"
 
 echo
+echo "=== lint skips a missing JS toolchain ==="
+lonely="$(mktemp -d)"
+printf 'const x = 1\n' > "$lonely/a.js"
+(cd "$lonely" && bash "$ROOT/scripts/lint.sh")
+
+echo
+echo "=== secret scan ==="
+leak="$(mktemp -d)"
+printf 'key=AKIAIOSFODNN7EXAMPLE\n' > "$leak/leak.txt"
+printf 'hello\n' > "$leak/ok.txt"
+set +e
+bash "$ROOT/scripts/secret-scan.sh" --files "$leak/leak.txt" >/tmp/secret-hit.txt
+secret_code=$?
+set -e
+[[ "$secret_code" -ne 0 ]] || fail "example AWS key should fail the secret scan"
+bash "$ROOT/scripts/secret-scan.sh" --files "$leak/ok.txt" >/dev/null
+
+echo
+echo "=== agent hooks ==="
+session_out="$(printf '%s' '{}' | bash "$ROOT/.agents/hooks/session-start.sh" claude)"
+python3 -c 'import json,sys; data=json.loads(sys.argv[1]); assert data["hookSpecificOutput"]["additionalContext"]' "$session_out" \
+  || fail "claude session hook did not return additionalContext"
+cursor_out="$(printf '%s' '{}' | bash "$ROOT/.agents/hooks/session-start.sh" cursor)"
+python3 -c 'import json,sys; data=json.loads(sys.argv[1]); assert data["additional_context"]' "$cursor_out" \
+  || fail "cursor session hook did not return additional_context"
+deny_out="$(printf '%s' '{"command":"rm -rf /tmp/nope"}' | bash "$ROOT/.agents/hooks/pre-tool.sh" claude)"
+python3 -c 'import json,sys; data=json.loads(sys.argv[1]); assert data["hookSpecificOutput"]["permissionDecision"]=="deny"' "$deny_out" \
+  || fail "destructive command was not denied"
+allow_out="$(printf '%s' '{"command":"echo hi"}' | bash "$ROOT/.agents/hooks/pre-tool.sh" claude)"
+[[ -z "$allow_out" ]] || fail "harmless command should produce no decision, got $allow_out"
+secret_out="$(printf '%s' '{"file_path":"/tmp/project/.env"}' | bash "$ROOT/.agents/hooks/pre-tool.sh" cursor)"
+python3 -c 'import json,sys; data=json.loads(sys.argv[1]); assert data["permission"]=="deny"' "$secret_out" \
+  || fail "secret file was not denied"
+python3 -c 'import json,pathlib; json.loads(pathlib.Path("templates/codex-hooks.json").read_text())'
+python3 -c 'import json,pathlib; json.loads(pathlib.Path(".claude/settings.json").read_text())'
+python3 -c 'import json,pathlib; json.loads(pathlib.Path(".cursor/hooks.json").read_text())'
+
+echo
+echo "=== commit-msg hook ==="
+msg="$(mktemp)"
+printf 'feat: add export\n' > "$msg"
+bash "$ROOT/.githooks/commit-msg" "$msg"
+printf 'wip\n' > "$msg"
+set +e
+bash "$ROOT/.githooks/commit-msg" "$msg" >/tmp/commit-msg.txt 2>&1
+msg_code=$?
+set -e
+[[ "$msg_code" -ne 0 ]] || fail "non-conventional subject should fail"
+CONTINUITY_SKIP_HOOKS=1 bash "$ROOT/.githooks/commit-msg" "$msg"
+
+echo
+echo "=== git hooks path ==="
+hook_repo="$(mktemp -d)"
+git -C "$hook_repo" init -q
+git -C "$hook_repo" config user.email "test@example.com"
+git -C "$hook_repo" config user.name "Continuity Test"
+bash "$ROOT/install.sh" --target "$hook_repo" >/tmp/hook-install.txt
+[[ "$(git -C "$hook_repo" config --get core.hooksPath)" == ".githooks" ]] || fail "hooksPath was not set"
+[[ -x "$hook_repo/.githooks/pre-commit" ]] || fail "pre-commit was not installed executable"
+[[ -L "$hook_repo/.claude/agents/reviewer.md" ]] || fail "reviewer was not installed as a symlink"
+python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$hook_repo/.claude/settings.json"
+python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$hook_repo/.cursor/hooks.json"
+grep -q '.agents/hooks/' "$hook_repo/.claude/settings.json" || fail "installed Claude settings do not call shared hooks"
+grep -q '.agents/hooks/' "$hook_repo/.cursor/hooks.json" || fail "installed Cursor hooks do not call shared hooks"
+bash "$hook_repo/scripts/check-continuity.sh"
+preset="$(mktemp -d)"
+git -C "$preset" init -q
+git -C "$preset" config user.email "test@example.com"
+git -C "$preset" config user.name "Continuity Test"
+git -C "$preset" config core.hooksPath .husky
+bash "$ROOT/install.sh" --target "$preset" >/tmp/preset-hooks.txt
+[[ "$(git -C "$preset" config --get core.hooksPath)" == ".husky" ]] || fail "existing hooksPath was overwritten"
+grep -q "left unchanged" /tmp/preset-hooks.txt || fail "missing hooksPath warning"
+
+echo
 echo "install tests passed"

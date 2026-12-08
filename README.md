@@ -73,7 +73,47 @@ Skills live in `.agents/skills/` for Codex and Cursor / Grok Build. `.claude/ski
 
 Other tools that auto-read `AGENTS.md` (for example OpenCode, Amp, Cline, and Kilo) still follow the protocol without extra files.
 
-On Windows, check the kit out with symlinks enabled (`git config core.symlinks true`) so `.claude/skills/` resolves.
+On Windows, check the kit out with symlinks enabled (`git config core.symlinks true`) so `.claude/skills/` and the agent symlinks resolve.
+
+## Lint and format
+
+`scripts/lint.sh` and `scripts/format.sh` detect the stack and run the tools that are installed. They skip a tool that is missing, and they fail when an installed tool reports a problem.
+
+| Stack | Lint | Format |
+| --- | --- | --- |
+| JS/TS with Biome | `biome check` | `biome check --write` |
+| JS/TS otherwise | `eslint`, `prettier --check` | `eslint --fix`, `prettier --write` |
+| Python | `ruff check` | `ruff format` |
+| Go | `gofmt -l`, and `golangci-lint` on a full run | `gofmt -w` |
+| Rust | `rustfmt --check`, and `cargo clippy` on a full run | `rustfmt` or `cargo fmt` |
+| Shell | `shellcheck` | none |
+| Markdown | `markdownlint` | none |
+
+Pass paths to limit the run: `bash scripts/lint.sh --files src/app.ts`. With no paths, the command walks the repo. CI installs `shellcheck` and `markdownlint` and lints this kit.
+
+## Git hooks
+
+Versioned hooks live in `.githooks/`. On a git checkout, `install.sh` sets `core.hooksPath` to `.githooks` when that setting is empty. It does not replace a path you already chose.
+
+| Hook | What it does |
+| --- | --- |
+| `pre-commit` | Format and lint staged files, scan them for secrets, run `scripts/check-continuity.sh` |
+| `commit-msg` | Require a [Conventional Commits](https://www.conventionalcommits.org/) subject. `Merge`, `Revert`, `fixup!`, and `squash!` are allowed |
+| `pre-push` | Run the `test` command from `docs/continuity/STATUS.md` |
+
+`CONTINUITY_SKIP_HOOKS=1` skips all three. A missing linter does not block the commit.
+
+## Agent hooks and roles
+
+Shared hook scripts are `.agents/hooks/*.sh`. They read and write the JSON each tool expects.
+
+| Tool | Config | What runs |
+| --- | --- | --- |
+| Claude Code | `.claude/settings.json` | SessionStart injects `STATUS.md` and `NOW.md`. PreToolUse blocks destructive commands and secret files. PostToolUse formats and lints the edited file. Stop asks for a handoff when other files changed |
+| Cursor | `.cursor/hooks.json` | The same four behaviors, on `sessionStart`, `beforeShellExecution` / `beforeReadFile`, `afterFileEdit` / `postToolUse`, and `stop` |
+| Codex | no `.codex` directory in this kit | Codex can load trusted project hooks from `.codex/hooks.json`. Copy [`templates/codex-hooks.json`](templates/codex-hooks.json) there. The commands call the same `.agents/hooks` scripts |
+
+Role prompts are written once in `.agents/agents/`: planner, implementer, tester, reviewer, debugger, and handoff. `.claude/agents/` and `.cursor/agents/` are symlinks to those files. Codex custom agents are TOML under `.codex/agents/`, so this kit does not ship that folder. Point Codex at the same markdown, or use the snippet in [`docs/SOURCES.md`](docs/SOURCES.md). Before a handoff, the session protocol runs the tester and the reviewer.
 
 ## Any chat that loads nothing
 
@@ -108,15 +148,24 @@ The check fails if the protocol shows up outside `AGENTS.md`, if a pointer drops
 ```text
 AGENTS.md                 canonical protocol, also what Codex reads
 CLAUDE.md                 @AGENTS.md import + pointer
+.claude/settings.json     Claude Code hooks
 .claude/skills/*          symlinks -> ../../.agents/skills/*
+.claude/agents/*          symlinks -> ../../.agents/agents/*
 .cursor/rules/continuity.mdc
-.agents/skills/{continue,handoff,plan,bootstrap}/SKILL.md
+.cursor/hooks.json        Cursor hooks
+.cursor/agents/*          symlinks -> ../../.agents/agents/*
+.agents/skills/{continue,handoff,plan,bootstrap,roles}/SKILL.md
+.agents/agents/{planner,implementer,tester,reviewer,debugger,handoff}.md
+.agents/hooks/hooklib.py
+.agents/hooks/{session-start,pre-tool,post-edit,stop-handoff}.sh
+.githooks/{pre-commit,commit-msg,pre-push}
 install.sh
 .github/workflows/continuity.yml
 docs/continuity/{VISION,STATUS,BACKLOG,NOW,DECISIONS,HANDOFF,README}.md
 docs/SOURCES.md
 templates/adapter-pointer.md
-scripts/{install,check-continuity,test-install,scan_repo,seed_state,select_next}.sh|.py
+templates/codex-hooks.json
+scripts/{install,check-continuity,test-install,scan_repo,seed_state,select_next,quality,lint,format,secret-scan}.sh|.py
 ```
 
 ## Tiếng Việt
@@ -129,6 +178,10 @@ Bộ kit này để agent nào mở repo cũng tiếp tục được việc, kh�
 - Trong agent, gõ `làm tiếp` hoặc `continue`
 - Tool không tự đọc file thì dán: `Read AGENTS.md and follow it. Then read docs/continuity/STATUS.md and docs/continuity/NOW.md and do that task.`
 
-Quy tắc nằm ở `AGENTS.md`. Claude Code dùng `CLAUDE.md` và symlink trong `.claude/skills/`. Cursor (Grok Build) dùng `.cursor/rules/`. Codex đọc `AGENTS.md`, không có thư mục riêng. Skill dùng chung nằm ở `.agents/skills/`. Trạng thái dự án nằm ở `docs/continuity/`.
+Quy tắc nằm ở `AGENTS.md`. Claude Code dùng `CLAUDE.md`, `.claude/settings.json`, và symlink trong `.claude/skills/` với `.claude/agents/`. Cursor (Grok Build) dùng `.cursor/rules/`, `.cursor/hooks.json`, và `.cursor/agents/`. Codex đọc `AGENTS.md`; hook của Codex là file mẫu `templates/codex-hooks.json`, không có thư mục `.codex` trong kit. Skill và hook dùng chung nằm ở `.agents/`.
+
+`bash scripts/lint.sh` và `bash scripts/format.sh` chạy tool nào dự án đã cài (eslint, biome, ruff, gofmt, cargo, shellcheck, markdownlint) và bỏ qua tool chưa cài. `install.sh` bật `.githooks/` bằng `git config core.hooksPath .githooks` nếu repo git chưa đặt hook path. Bỏ qua hook bằng `CONTINUITY_SKIP_HOOKS=1`.
+
+Trước khi handoff, agent chạy role tester và reviewer trong `.agents/agents/`. Trạng thái dự án nằm ở `docs/continuity/`.
 
 Tool khác tự đọc `AGENTS.md` (ví dụ OpenCode, Amp, Cline, Kilo) vẫn chạy được, không cần file thêm. Tool không tự đọc file thì dán câu ở trên.

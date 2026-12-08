@@ -13,3 +13,8 @@ Selection rule lives in AGENTS.md. Lower priority runs first. A `doing` task bea
 - status: done
 - priority: 20
 - acceptance: Extra tool adapters are gone. The installer and checks cover Claude Code, Cursor, Codex via AGENTS.md, and .agents/. bash scripts/test-install.sh passes.
+
+### T3 - Add lint, git hooks, and agent roles
+- status: done
+- priority: 30
+- acceptance: install.sh copies lint, .githooks, agent hooks, and role symlinks without overwriting files. check-continuity.sh parses the hook configs. bash scripts/test-install.sh passes.
