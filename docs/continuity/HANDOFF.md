@@ -8,7 +8,7 @@ Newest entries go at the top. Do not rewrite older entries.
 - half_done: none
 - blockers: none
 - exact_next: Do not invent work. If the human pastes a product idea, bootstrap it. If they want kit changes, add a backlog task first.
-- commits: pending
+- commits: 84b55d3
 
 ## 2026-12-08T08:35Z - cursor
 
