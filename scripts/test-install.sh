@@ -81,11 +81,13 @@ bash "$ROOT/install.sh" --target "$empty"
 echo "----- empty install tree -----"
 (cd "$empty" && find . -print | sort)
 echo "----- empty symlinks -----"
-for link in .windsurfrules .github/copilot-instructions.md .junie/AGENTS.md .amazonq/rules/continuity.md; do
+for link in .claude/skills/continue .claude/skills/handoff .claude/skills/plan .claude/skills/bootstrap; do
   [[ -L "$empty/$link" ]] || fail "$link was not installed as a symlink"
+  [[ -f "$empty/$link/SKILL.md" ]] || fail "$link does not resolve to a SKILL.md"
 done
-diff -q "$empty/AGENTS.md" "$empty/.windsurfrules" >/dev/null || fail "windsurfrules symlink content differs"
-diff -q "$empty/AGENTS.md" "$empty/.github/copilot-instructions.md" >/dev/null || fail "copilot symlink content differs"
+for gone in GEMINI.md .windsurfrules .goosehints .aider.conf.yml .github/copilot-instructions.md .github/prompts .clinerules .roo .continue .kiro .grok .augment .trae .junie .amazonq .codex; do
+  [[ ! -e "$empty/$gone" && ! -L "$empty/$gone" ]] || fail "removed adapter was installed: $gone"
+done
 grep -q "Capture the product idea" "$empty/docs/continuity/BACKLOG.md" || fail "empty backlog was not bootstrapped"
 grep -q "phase: bootstrap" "$empty/docs/continuity/STATUS.md" || fail "empty phase was not bootstrap"
 bash "$empty/scripts/check-continuity.sh"

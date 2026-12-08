@@ -65,26 +65,8 @@ fi
 ITEMS=(
   AGENTS.md
   CLAUDE.md
-  GEMINI.md
-  .goosehints
-  .aider.conf.yml
-  .windsurfrules
-  .github/copilot-instructions.md
-  .github/prompts/continue.prompt.md
-  .github/prompts/handoff.prompt.md
-  .github/prompts/plan.prompt.md
-  .github/prompts/bootstrap.prompt.md
   .github/workflows/continuity.yml
   .cursor/rules/continuity.mdc
-  .clinerules/continuity.md
-  .roo/rules/continuity.md
-  .continue/rules/continuity.md
-  .kiro/steering/continuity.md
-  .grok/rules/continuity.md
-  .augment/rules/continuity.md
-  .trae/rules/continuity.md
-  .junie/AGENTS.md
-  .amazonq/rules/continuity.md
   .agents/skills/continue/SKILL.md
   .agents/skills/handoff/SKILL.md
   .agents/skills/plan/SKILL.md

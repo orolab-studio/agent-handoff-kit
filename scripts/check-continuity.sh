@@ -44,16 +44,7 @@ fi
 
 POINTERS=(
   CLAUDE.md
-  GEMINI.md
-  .goosehints
   .cursor/rules/continuity.mdc
-  .clinerules/continuity.md
-  .roo/rules/continuity.md
-  .continue/rules/continuity.md
-  .kiro/steering/continuity.md
-  .grok/rules/continuity.md
-  .augment/rules/continuity.md
-  .trae/rules/continuity.md
 )
 
 for file in "${POINTERS[@]}"; do
@@ -68,9 +59,6 @@ done
 
 if [[ -f CLAUDE.md ]] && ! grep -F -q '@AGENTS.md' CLAUDE.md; then
   err "CLAUDE.md does not import @AGENTS.md"
-fi
-if [[ -f GEMINI.md ]] && ! grep -F -q '@./AGENTS.md' GEMINI.md; then
-  err "GEMINI.md does not import @./AGENTS.md"
 fi
 
 # Split so this script does not itself contain the sentinel token.
@@ -99,10 +87,29 @@ check_link() {
   fi
 }
 
-check_link .windsurfrules AGENTS.md
-check_link .github/copilot-instructions.md ../AGENTS.md
-check_link .junie/AGENTS.md ../AGENTS.md
-check_link .amazonq/rules/continuity.md ../../AGENTS.md
+for removed in \
+  GEMINI.md \
+  .windsurfrules \
+  .goosehints \
+  .aider.conf.yml \
+  .github/copilot-instructions.md \
+  .github/prompts \
+  .clinerules \
+  .roo \
+  .continue \
+  .kiro \
+  .grok \
+  .augment \
+  .trae \
+  .junie \
+  .amazonq \
+  .codex
+do
+  if [[ -e "$removed" || -L "$removed" ]]; then
+    err "removed adapter still present: $removed"
+  fi
+done
+
 check_link .claude/skills/continue ../../.agents/skills/continue
 check_link .claude/skills/handoff ../../.agents/skills/handoff
 check_link .claude/skills/plan ../../.agents/skills/plan
