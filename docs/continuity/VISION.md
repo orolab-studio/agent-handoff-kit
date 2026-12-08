@@ -1,0 +1,39 @@
+# Vision
+
+- status: current
+
+## Raw idea
+
+A reusable starter so any coding agent can open a project and continue the work without the human re-explaining it.
+
+## One-liner
+
+Continuity kit: one protocol, one living state directory, and thin per-tool entry points.
+
+## Who it is for
+
+Shinz Nguyen (GitHub thiendev2109, brand Orolab) and anyone who switches between coding agents in the same repository.
+
+## Problem
+
+Each agent looks for a different instruction filename. Session notes stay in the chat, so the next agent starts cold.
+
+## Outcome
+
+Drop the kit into a new or existing repo. The next agent, whichever tool it is, reads `AGENTS.md` and `docs/continuity/`, does the next backlog task, and writes a handoff.
+
+## Non-goals
+
+- A hosted service, account, or database.
+- A framework or application stack. The kit is files and shell scripts.
+- Replacing a product's own README or an instruction file the project already had.
+
+## Constraints
+
+- `AGENTS.md` is the only copy of the protocol.
+- Install never overwrites an existing file. An existing `AGENTS.md` keeps its text and receives the protocol once, at the bottom.
+- Adapters are either symlinks to `AGENTS.md` or a short pointer.
+
+## Open questions
+
+- Which draft name to publish this repository under.

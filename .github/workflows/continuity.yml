@@ -1,0 +1,16 @@
+name: continuity
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Continuity invariants and install tests
+        run: bash scripts/test-install.sh
