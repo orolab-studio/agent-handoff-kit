@@ -29,8 +29,9 @@ usage: install.sh [--target DIR] [--tool LIST] [--idea TEXT] [--reseed] [--force
                       unless you also pass --force.
   --force             Replace kit files that already exist. Never replaces AGENTS.md;
                       an existing AGENTS.md gets the protocol appended once.
-  --patch-gitignore   Append kit patterns to an existing .gitignore. Without this
-                      flag an existing .gitignore is not modified.
+  --patch-gitignore   Also append the suggested extras (node_modules/, tool
+                      overrides) to an existing .gitignore. Local-state lines
+                      are always appended, once.
   --chain-hooks       When core.hooksPath already points at a directory, write
                       missing wrapper hooks there that call .githooks/*. Never
                       overwrites an existing hook file.
@@ -38,8 +39,9 @@ usage: install.sh [--target DIR] [--tool LIST] [--idea TEXT] [--reseed] [--force
 
 Existing files are skipped. The one intentional edit of an existing file is
 AGENTS.md: its original text stays, and the protocol is appended once when the
-sentinel is missing. An existing .gitignore is left untouched unless
---patch-gitignore is set. core.hooksPath is set to .githooks only when that
+sentinel is missing. An existing .gitignore keeps its lines and gains the
+missing local-state lines (templates/gitignore-local.txt) under one header;
+the other suggestions need --patch-gitignore. core.hooksPath is set to .githooks only when that
 setting is empty.
 EOF
 }
@@ -300,6 +302,38 @@ copy_item() {
   fi
 }
 
+LOCAL_HEADER="# agent-handoff-kit: local and runtime state"
+
+# Appends the local and runtime state lines from templates/gitignore-local.txt
+# that .gitignore does not list yet. Idempotent; existing lines are not touched.
+append_local_gitignore() {
+  local quiet="${1:-}"
+  local dest="$TARGET/.gitignore"
+  local -a add=()
+  local line
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ -z "$line" || "$line" == \#* ]] && continue
+    grep -F -x -q -- "$line" "$dest" || add+=("$line")
+  done < "$KIT/templates/gitignore-local.txt"
+  [[ "${#add[@]}" -eq 0 ]] && return 0
+  if [[ "$DRY" -eq 1 ]]; then
+    for line in "${add[@]}"; do
+      echo "would add gitignore pattern $line"
+    done
+    return 0
+  fi
+  if [[ -s "$dest" && -n "$(tail -c 1 "$dest")" ]]; then
+    printf '\n' >> "$dest"
+  fi
+  if ! grep -F -x -q -- "$LOCAL_HEADER" "$dest"; then
+    printf '\n%s\n' "$LOCAL_HEADER" >> "$dest"
+  fi
+  for line in "${add[@]}"; do
+    printf '%s\n' "$line" >> "$dest"
+    [[ -n "$quiet" ]] || echo "gitignore add $line"
+  done
+}
+
 # Patterns live in templates/gitignore.txt because npm pack renames a packed
 # .gitignore to .npmignore. Creating .gitignore is fine. Appending to one that
 # already exists is not, unless --patch-gitignore is set.
@@ -311,15 +345,21 @@ merge_gitignore() {
     echo "error: kit is missing templates/gitignore.txt" >&2
     exit 1
   fi
+  if [[ ! -f "$KIT/templates/gitignore-local.txt" ]]; then
+    echo "error: kit is missing templates/gitignore-local.txt" >&2
+    exit 1
+  fi
   if [[ ! -f "$dest" ]]; then
     if [[ "$DRY" -eq 1 ]]; then
       echo "would copy .gitignore"
     else
       cp "$src" "$dest"
+      append_local_gitignore quiet
       echo "copy .gitignore"
     fi
     return
   fi
+  append_local_gitignore
   local -a missing=()
   local line
   while IFS= read -r line || [[ -n "$line" ]]; do
@@ -349,7 +389,7 @@ merge_gitignore() {
     done
     return
   fi
-  echo "skip .gitignore (exists; not modified). Suggested lines:"
+  echo "skip .gitignore extras (not appended). Suggested lines:"
   local pattern
   for pattern in "${missing[@]}"; do
     echo "  $pattern"
@@ -365,7 +405,7 @@ merge_gitignore() {
   fi
   {
     echo "# Suggested .gitignore lines from the continuity kit."
-    echo "# The existing .gitignore was not modified."
+    echo "# These lines were not appended to .gitignore."
     echo "# Append these yourself, or re-run the installer with --patch-gitignore."
     echo
     for pattern in "${missing[@]}"; do

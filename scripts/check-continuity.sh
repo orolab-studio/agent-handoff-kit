@@ -47,7 +47,8 @@ fi
 has_claude=0
 has_cursor=0
 has_codex=0
-if [[ -e CLAUDE.md || -e .claude || -L .claude ]]; then has_claude=1; fi
+# CLAUDE.md alone can be the project's own file, so .claude/ marks the adapter.
+if [[ -e .claude || -L .claude ]]; then has_claude=1; fi
 if [[ -e .cursor || -L .cursor ]]; then has_cursor=1; fi
 if [[ -e templates/codex-hooks.json ]]; then has_codex=1; fi
 
@@ -65,7 +66,7 @@ for file in ${POINTERS[@]+"${POINTERS[@]}"}; do
   fi
 done
 
-if [[ -f CLAUDE.md ]] && ! grep -F -q '@AGENTS.md' CLAUDE.md; then
+if [[ "$has_claude" -eq 1 && -f CLAUDE.md ]] && ! grep -F -q '@AGENTS.md' CLAUDE.md; then
   err "CLAUDE.md does not import @AGENTS.md"
 fi
 

@@ -254,7 +254,7 @@ test('summarize counts actions and passes warnings through', () => {
     'install done',
   ];
   const short = summarize(lines);
-  assert.deepEqual(short.counts, { created: 3, merged: 2, skipped: 1 });
+  assert.deepEqual(short.counts, { created: 3, merged: 2, skipped: 1, removed: 0, kept: 0 });
   assert.equal(short.hooks, 'Installed git hooks: core.hooksPath=.githooks');
   assert.match(short.text, /warning: core\.hooksPath/);
   assert.match(short.text, /^ {2}Enable them with:$/m);

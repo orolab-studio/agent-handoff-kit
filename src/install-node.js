@@ -228,6 +228,31 @@ function shellQuote(value) {
   return `'${String(value).replace(/'/g, `'\\''`)}'`;
 }
 
+const LOCAL_HEADER = '# agent-handoff-kit: local and runtime state';
+
+// Appends the lines of templates/gitignore-local.txt that .gitignore lacks.
+// Idempotent; existing lines are not touched. Same output as install.sh.
+function appendLocalGitignore(dest, opts, quiet) {
+  const text = fs.readFileSync(dest, 'utf8');
+  const have = new Set(text.split(/\r?\n/));
+  const add = fs
+    .readFileSync(path.join(KIT, 'templates', 'gitignore-local.txt'), 'utf8')
+    .split(/\r?\n/)
+    .filter((line) => line && !line.startsWith('#') && !have.has(line));
+  if (!add.length) return;
+  if (opts.dryRun) {
+    for (const line of add) log(`would add gitignore pattern ${line}`);
+    return;
+  }
+  let extra = text.length && !text.endsWith('\n') ? '\n' : '';
+  if (!have.has(LOCAL_HEADER)) extra += `\n${LOCAL_HEADER}\n`;
+  for (const line of add) {
+    extra += `${line}\n`;
+    if (!quiet) log(`gitignore add ${line}`);
+  }
+  fs.appendFileSync(dest, extra);
+}
+
 function mergeGitignore(target, opts) {
   const dest = path.join(target, '.gitignore');
   const suggestion = path.join(target, '.gitignore.continuity');
@@ -235,15 +260,18 @@ function mergeGitignore(target, opts) {
   // live in a normal file that survives npx.
   const src = path.join(KIT, 'templates', 'gitignore.txt');
   if (!isFile(src)) fail('error: kit is missing templates/gitignore.txt', 1);
+  if (!isFile(path.join(KIT, 'templates', 'gitignore-local.txt'))) fail('error: kit is missing templates/gitignore-local.txt', 1);
   if (!exists(dest)) {
     if (opts.dryRun) {
       log('would copy .gitignore');
       return;
     }
     copyFile(src, dest);
+    appendLocalGitignore(dest, opts, true);
     log('copy .gitignore');
     return;
   }
+  appendLocalGitignore(dest, opts, false);
   const have = new Set(fs.readFileSync(dest, 'utf8').split(/\r?\n/));
   const missing = [];
   for (const line of fs.readFileSync(src, 'utf8').split(/\r?\n/)) {
@@ -268,7 +296,7 @@ function mergeGitignore(target, opts) {
     fs.appendFileSync(dest, extra);
     return;
   }
-  log('skip .gitignore (exists; not modified). Suggested lines:');
+  log('skip .gitignore extras (not appended). Suggested lines:');
   for (const line of missing) log(`  ${line}`);
   log('Re-run with --patch-gitignore to append them.');
   if (exists(suggestion)) {
@@ -281,7 +309,7 @@ function mergeGitignore(target, opts) {
   }
   const body = [
     '# Suggested .gitignore lines from the continuity kit.',
-    '# The existing .gitignore was not modified.',
+    '# These lines were not appended to .gitignore.',
     '# Append these yourself, or re-run the installer with --patch-gitignore.',
     '',
     ...missing,

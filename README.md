@@ -20,20 +20,24 @@ Setup installs into the current directory. To install somewhere else, put the pa
 npx --yes @orolab/agent-handoff-kit@latest setup ../my-app --idea "a shared grocery list for one household"
 ```
 
-Only the tools you pick get their files: Claude Code (`CLAUDE.md`, `.claude/`), Cursor (`.cursor/`), Codex (`templates/codex-hooks.json`). `AGENTS.md`, `.agents/`, `docs/continuity/`, and `scripts/` are always installed, so any tool that reads `AGENTS.md` works. Without a terminal, setup installs all three. Re-running with a smaller choice does not delete files that are already there.
+Only the tools you pick get their files: Claude Code (`CLAUDE.md`, `.claude/`), Cursor (`.cursor/`), Codex (`templates/codex-hooks.json`). `AGENTS.md`, `.agents/`, `docs/continuity/`, and `scripts/` are always installed, so any tool that reads `AGENTS.md` works. Without a terminal, setup installs all three.
 
-Setup scans the repo (README, manifests, recent commits) and writes `docs/continuity/`. Treat that scan as unverified; the first task says so. It never overwrites a file that exists. If `AGENTS.md` exists, your text stays and the protocol is appended once. If `CLAUDE.md` exists it is left alone and setup warns you: Claude Code ignores `AGENTS.md` until the first line of that file is `@AGENTS.md`. An existing `.gitignore` is not modified unless you pass `--patch-gitignore`; suggested lines are printed and written to `.gitignore.continuity`. `core.hooksPath` is set to `.githooks` only when it is empty.
+Picking tools in the prompt is final: setup removes the kit files of the tools you dropped, but only files it wrote that you have not edited (`.agents/handoff-kit-manifest.json` records their sha256; a file that still equals the kit copy counts too). Edited files stay and are listed as `kept`. The summary line shows `N removed` and `M kept (edited, not selected)`. In scripts, `--tool` only adds; add `--exact` to make it the full list and prune the rest. `--no-prune` skips removal, and `--dry-run` lists what would go. `bash install.sh` without Node does not prune.
+
+Setup scans the repo (README, manifests, recent commits) and writes `docs/continuity/`. Treat that scan as unverified; the first task says so. It never overwrites a file that exists. If `AGENTS.md` exists, your text stays and the protocol is appended once. If `CLAUDE.md` exists it is left alone and setup warns you: Claude Code ignores `AGENTS.md` until the first line of that file is `@AGENTS.md`. Local and runtime state (`CLAUDE.local.md`, `AGENTS.local.md`, `docs/continuity/*.local.md`, `.claude/settings.local.json`, `.env`, `.env.*` except `.env.example`, `.local/`, `__pycache__/`, `*.pyc`) is appended to `.gitignore` under one header, only the missing lines, without touching your own lines. The other suggested lines (`node_modules/` and a few tool overrides) are appended only with `--patch-gitignore`; otherwise they are printed and written to `.gitignore.continuity`. `core.hooksPath` is set to `.githooks` only when it is empty.
 
 | Option | Use |
 | --- | --- |
 | `--tool claude,cursor,codex` | Skip the tool question (CI, scripts). Only those tools' files are installed |
+| `--exact` | Make `--tool` the full list: remove the unedited files of the other tools |
+| `--no-prune` | Keep the files of tools that are not selected |
 | `--idea "text"` | Raw product idea. Seeds a bootstrap task instead of a README scan |
 | `--dir DIR` (or `--target DIR`) | Project to install into. A path as the last argument works too |
 | `--force` | Replace kit files that already exist. `AGENTS.md` is never replaced; the protocol is appended once |
 | `--reseed` | Replace the six `docs/continuity` state files |
 | `--patch-gitignore` | Append the kit patterns to an existing `.gitignore` |
 | `--chain-hooks` | When `core.hooksPath` is already set, add wrapper hooks that call `.githooks/*` without overwriting yours |
-| `--dry-run` | Print what would happen and write nothing |
+| `--dry-run` | Print what would happen, including removals, and write nothing |
 | `--verbose` | List every file |
 
 The old flag form still works: `agent-handoff-kit --target ../my-app --idea "..."` is `setup`. `ahk` is the short name of the same program (`npm install -g @orolab/agent-handoff-kit` puts both on your PATH).
@@ -182,7 +186,8 @@ src/install-node.js       Node installer used when bash is missing
 src/select.js             arrow-key tool prompt
 src/summary.js            "N created, M merged, K skipped" summary
 src/doctor.js             bash, Python, git, hooks path, tool CLIs
-test/cli.test.js          node --test for the commands
+src/prune.js              remove unedited files of unselected tools; manifest
+test/{cli,prune}.test.js  node --test for the commands and pruning
 AGENTS.md                 canonical protocol, also what Codex reads
 CLAUDE.md                 @AGENTS.md import + pointer
 .claude/settings.json     Claude Code hooks
@@ -206,6 +211,7 @@ templates/adapter-pointer.md
 templates/codex-hooks.json
 templates/install-files.txt
 templates/tools.txt       which tool each file belongs to (for --tool)
+templates/gitignore-local.txt  local and runtime state, always appended to .gitignore
 templates/symlinks.txt
 templates/gitignore.txt
 scripts/{install,check-continuity,test-install,scan_repo,seed_state,select_next,quality,lint,format,test,secret-scan}.sh|.py
@@ -218,15 +224,15 @@ scripts/{install,check-continuity,test-install,scan_repo,seed_state,select_next,
 - Repo secret `NPM_TOKEN`: an npm granular token with read and write on the `@orolab` scope.
 - Protect `main` and `develop` (PR + `kit-selftest` check); let GitHub Actions push to both so the release commit and back-merge go through. Do not push to `main` or run `npm publish` by hand.
 - Full release steps, manual fallback, rollback, and token rotation: [RELEASING.md](RELEASING.md). Installing a release tarball without git: [PUBLISHING.md](PUBLISHING.md).
-- Tests: `bash scripts/lint.sh && bash scripts/test-install.sh` (includes `node --test test/cli.test.js`).
+- Tests: `bash scripts/lint.sh && bash scripts/test-install.sh` (includes `node --test test/*.test.js`).
 
 ## Tiếng Việt
 
 Bộ kit này để agent nào mở repo cũng tiếp tục được việc, không cần giải thích lại.
 
-- Cài: `npx --yes @orolab/agent-handoff-kit@latest setup` (từ npm). Chọn tool bằng ↑/↓, Space, Enter; kit chỉ cài file của tool bạn chọn. Cuối cùng gõ `/continue` trong agent. Cài vào thư mục khác: `... setup ../du-an`. Thêm `@latest` vì `pnpx` cache gói khoảng một ngày.
+- Cài: `npx --yes @orolab/agent-handoff-kit@latest setup` (từ npm). Chọn tool bằng ↑/↓, Space, Enter; kit chỉ cài file của tool bạn chọn và xoá file của tool bỏ chọn nếu bạn chưa sửa (hash ghi ở `.agents/handoff-kit-manifest.json`). File đã sửa được giữ lại và báo là `kept`. Dòng tổng kết có `N removed` và `M kept (edited, not selected)`. Trong script, `--tool` chỉ thêm; `--exact` để xoá phần còn lại, `--no-prune` để không xoá, `--dry-run` để xem trước. Cuối cùng gõ `/continue` trong agent. Cài vào thư mục khác: `... setup ../du-an`. Thêm `@latest` vì `pnpx` cache gói khoảng một ngày.
 - Ý tưởng mới: `npx --yes @orolab/agent-handoff-kit@latest setup ../du-an --idea "ý tưởng bằng lời thường"`
-- Repo có sẵn: `npx --yes @orolab/agent-handoff-kit@latest setup` — không ghi đè file đã tồn tại. `.gitignore` có sẵn không bị sửa trừ khi có `--patch-gitignore` (gợi ý nằm ở `.gitignore.continuity`). `core.hooksPath` đã có thì được giữ nguyên và in lệnh bật hoặc `--chain-hooks`.
+- Repo có sẵn: `npx --yes @orolab/agent-handoff-kit@latest setup` — không ghi đè file đã tồn tại. `.gitignore` có sẵn được thêm các dòng trạng thái cục bộ còn thiếu (`CLAUDE.local.md`, `.env`, `.local/`, ...) dưới một tiêu đề, không đụng dòng của bạn; các dòng gợi ý khác chỉ thêm khi có `--patch-gitignore` (gợi ý nằm ở `.gitignore.continuity`). `core.hooksPath` đã có thì được giữ nguyên và in lệnh bật hoặc `--chain-hooks`.
 - Bỏ qua câu hỏi (CI, script): `--tool claude,cursor,codex`. Xem trước không ghi: `--dry-run`. Liệt kê từng file: `--verbose`.
 - Dạng cờ cũ vẫn chạy: `npx --yes @orolab/agent-handoff-kit@latest --target <thư-mục>` giống `setup <thư-mục>`. `ahk` là tên ngắn của cùng chương trình.
 - Kiểm tra: `ahk check` (hoặc `bash scripts/check-continuity.sh`), xem trạng thái: `ahk status`, kiểm tra máy: `ahk doctor`.

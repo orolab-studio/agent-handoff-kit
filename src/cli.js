@@ -14,6 +14,7 @@ const { runDoctor, detectTools, onPath } = require('./doctor.js');
 const { installWithNode, TOOL_NAMES } = require('./install-node.js');
 const { KeyReader, multiSelect } = require('./select.js');
 const { summarize } = require('./summary.js');
+const { pruneUnselected, recordManifest } = require('./prune.js');
 
 const KIT = path.resolve(__dirname, '..');
 const VERSION = JSON.parse(fs.readFileSync(path.join(KIT, 'package.json'), 'utf8')).version;
@@ -23,9 +24,9 @@ const NEXT_STEP = 'Next: in the agent chat, type /continue';
 
 const ALIASES = { setup: 'setup', install: 'setup', check: 'check', status: 'status', doctor: 'doctor', help: 'help' };
 
-const BOOLEAN_FLAGS = new Set(['reseed', 'force', 'dry-run', 'patch-gitignore', 'chain-hooks', 'verbose', 'yes', 'strict', 'help', 'version']);
+const BOOLEAN_FLAGS = new Set(['reseed', 'force', 'dry-run', 'patch-gitignore', 'chain-hooks', 'verbose', 'yes', 'exact', 'no-prune', 'strict', 'help', 'version']);
 const VALUE_FLAGS = new Set(['target', 'dir', 'idea', 'tool', 'git-range']);
-const SETUP_ONLY = ['idea', 'reseed', 'force', 'dry-run', 'patch-gitignore', 'chain-hooks', 'verbose', 'yes'];
+const SETUP_ONLY = ['idea', 'reseed', 'force', 'dry-run', 'patch-gitignore', 'chain-hooks', 'verbose', 'yes', 'exact', 'no-prune'];
 const CHECK_ONLY = ['strict', 'git-range'];
 
 class UsageError extends Error {
@@ -46,13 +47,16 @@ function helpText() {
 }
 
 function setupHelpText() {
-  return `ahk setup [DIR] [--tool claude,cursor,codex] [--idea TEXT] [--force] [--verbose]
-          [--reseed] [--patch-gitignore] [--chain-hooks] [--dry-run] [--yes]
+  return `ahk setup [DIR] [--tool claude,cursor,codex] [--exact] [--idea TEXT] [--force]
+          [--verbose] [--reseed] [--patch-gitignore] [--chain-hooks] [--no-prune]
+          [--dry-run] [--yes]
 
   Install the kit into DIR (default: the current directory), then check your tools.
   Pick tools with the arrow keys, Space, and Enter. Only the files of the tools
-  you pick are installed. AGENTS.md, .agents/, docs/continuity/, and scripts/ are
-  always installed.
+  you pick are installed, and the kit files of the others are removed when they
+  are unedited (.agents/handoff-kit-manifest.json records their hashes). Edited
+  files stay and are listed as kept. AGENTS.md, .agents/, docs/continuity/, and
+  scripts/ are always installed.
 
   --tool LIST         Skip the tool question (CI, scripts): claude, cursor, codex.
                       Default without a terminal: all three.
@@ -63,19 +67,24 @@ function setupHelpText() {
                       unless you also pass --force.
   --force             Replace kit files that already exist. Never replaces AGENTS.md;
                       an existing AGENTS.md gets the protocol appended once.
-  --patch-gitignore   Append kit patterns to an existing .gitignore. Without this
-                      flag an existing .gitignore is not modified.
+  --patch-gitignore   Also append the suggested extras (node_modules/, tool
+                      overrides) to an existing .gitignore. Local-state lines
+                      are always appended, once.
   --chain-hooks       When core.hooksPath already points at a directory, write
                       missing wrapper hooks there that call .githooks/*. Never
                       overwrites an existing hook file.
-  --dry-run           Print actions without writing.
+  --exact             With --tool: remove the unedited files of the other tools,
+                      as the prompt does. Without it, --tool only adds.
+  --no-prune          Keep the files of tools that are not selected.
+  --dry-run           Print actions without writing, including what would be removed.
   --verbose           List every file instead of the summary line.
   --yes               Do not ask questions; use the defaults.
 
 Existing files are skipped. The one intentional edit of an existing file is
 AGENTS.md: its original text stays, and the protocol is appended once when the
-sentinel is missing. An existing .gitignore is left untouched unless
---patch-gitignore is set. core.hooksPath is set to .githooks only when that
+sentinel is missing. An existing .gitignore keeps its lines and gains the
+missing local-state lines (templates/gitignore-local.txt) under one header;
+the other suggestions need --patch-gitignore. core.hooksPath is set to .githooks only when that
 git setting is empty. If it is already set, this prints the command to switch
 or to chain hooks.
 
@@ -286,7 +295,12 @@ async function setup({ flags, dir, io }) {
     return 0;
   }
   const dryRun = Boolean(flags['dry-run']);
-  const summary = summarize(result.lines, { verbose: Boolean(flags.verbose), dryRun });
+  // The picked tools are final in the prompt and with --exact: remove the unedited
+  // kit files of the others. A plain --tool only adds, like specs-driven-kit.
+  const exact = interactive || Boolean(flags.exact);
+  const pruned = exact && subset && !flags['no-prune'] ? pruneUnselected(dir, subset, { dryRun }) : [];
+  if (!dryRun && path.resolve(dir) !== KIT) recordManifest(dir);
+  const summary = summarize(result.lines, { verbose: Boolean(flags.verbose), dryRun, pruned });
   write(stdout, summary.text);
   write(stdout, summary.hooks);
   if (!dryRun) write(stdout, runDoctor(dir, tools || [], { hooks: false }).lines.join('\n'));

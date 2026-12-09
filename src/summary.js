@@ -12,9 +12,9 @@ const NOT_A_FILE = /^skip (core\.hooksPath|--chain-hooks) /;
 // Progress lines that only matter with --verbose.
 const CHATTER = /^(kit|target|scan): |^install done$/;
 // A skipped .gitignore carries the suggested lines that follow it, so keep it.
-const KEEP = /^skip \.gitignore \(exists; not modified\)/;
+const KEEP = /^skip \.gitignore extras \(not appended\)/;
 
-function summarize(lines, { verbose = false, dryRun = false } = {}) {
+function summarize(lines, { verbose = false, dryRun = false, pruned = [] } = {}) {
   const merged = new Set();
   let created = 0;
   let skipped = 0;
@@ -44,10 +44,23 @@ function summarize(lines, { verbose = false, dryRun = false } = {}) {
       out.push(line);
     }
   }
+  let removed = 0;
+  let kept = 0;
+  for (const item of pruned) {
+    if (item.action === 'kept') {
+      kept += 1;
+      out.push(`kept ${item.path} (edited, not selected; delete it by hand if you do not need it)`);
+    } else {
+      removed += 1;
+      if (verbose || dryRun) out.push(`${dryRun ? 'would remove' : 'remove'} ${item.path}`);
+    }
+  }
   const verb = dryRun ? 'would be created' : 'created';
   const mergedVerb = dryRun ? 'would be merged' : 'merged';
-  out.push(`${created} ${verb}, ${merged.size} ${mergedVerb}, ${skipped} skipped${verbose ? '' : ' (--verbose lists files)'}`);
-  return { text: out.join('\n'), hooks, counts: { created, merged: merged.size, skipped } };
+  const removedVerb = dryRun ? 'would be removed' : 'removed';
+  const prunedPart = removed || kept ? `, ${removed} ${removedVerb}${kept ? `, ${kept} kept (edited, not selected)` : ''}` : '';
+  out.push(`${created} ${verb}, ${merged.size} ${mergedVerb}, ${skipped} skipped${prunedPart}${verbose ? '' : ' (--verbose lists files)'}`);
+  return { text: out.join('\n'), hooks, counts: { created, merged: merged.size, skipped, removed, kept } };
 }
 
 module.exports = { summarize };
