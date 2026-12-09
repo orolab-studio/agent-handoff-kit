@@ -4,6 +4,8 @@ Adds a continuity protocol to any repo: the next coding agent, whichever one you
 
 Maintained by Orolab ([orolab-studio](https://github.com/orolab-studio) on GitHub).
 
+**Guide: [GUIDE.md](GUIDE.md)** explains, with a diagram, what setup installs in your repo, what each file does, the commands, and typical workflows.
+
 ## Install
 
 ```bash
@@ -176,6 +178,7 @@ bash scripts/test-install.sh       # kit repository only
 
 ```text
 package.json              npm package metadata (@orolab/agent-handoff-kit)
+GUIDE.md                  user guide; docs/diagrams/overview.{drawio,svg} is its diagram
 RELEASING.md              branch model, versioning, release pipeline, fallback, rollback
 PUBLISHING.md             install a release tarball without git
 .releaserc.json           semantic-release configuration
@@ -218,6 +221,16 @@ templates/gitignore.txt
 scripts/{install,check-continuity,test-install,scan_repo,seed_state,select_next,quality,lint,format,test,secret-scan}.sh|.py
 ```
 
+## Docs
+
+| Doc | What it covers |
+| --- | --- |
+| [GUIDE.md](GUIDE.md) | **Guide**: how the kit works (diagram), every installed file and its purpose, commands, options, workflows, FAQ |
+| [docs/diagrams/overview.drawio](docs/diagrams/overview.drawio) | Editable source of the guide diagram (diagrams.net) |
+| [docs/SOURCES.md](docs/SOURCES.md) | Which tool reads which file, with links |
+| [RELEASING.md](RELEASING.md) | Branch model and release pipeline |
+| [PUBLISHING.md](PUBLISHING.md) | Install a release tarball without git |
+
 ## Maintainers
 
 - Work on `develop`; merging `develop` into `main` releases to npm (`fix:` patch, `feat:` minor, `!`/`BREAKING CHANGE` major; `docs:`/`chore:` alone release nothing).
@@ -228,6 +241,8 @@ scripts/{install,check-continuity,test-install,scan_repo,seed_state,select_next,
 - Tests: `bash scripts/lint.sh && bash scripts/test-install.sh` (includes `node --test test/*.test.js`).
 
 ## Tiếng Việt
+
+Hướng dẫn chi tiết (tiếng Anh, có sơ đồ): [GUIDE.md](GUIDE.md).
 
 Bộ kit này để agent nào mở repo cũng tiếp tục được việc, không cần giải thích lại.
 
