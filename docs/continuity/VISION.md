@@ -12,7 +12,7 @@ Continuity kit: one protocol, one living state directory, and thin per-tool entr
 
 ## Who it is for
 
-Shinz Nguyen (GitHub thiendev2109, brand Orolab) and anyone who switches between coding agents in the same repository.
+Orolab (GitHub orolab-studio) and anyone who switches between coding agents in the same repository.
 
 ## Problem
 
@@ -35,7 +35,7 @@ Drop the kit into a new or existing repo. The next agent, whichever tool it is, 
 - Install does not overwrite an existing file. An existing `AGENTS.md` keeps its text and receives the protocol once, at the bottom. An existing `.gitignore` is left untouched unless `--patch-gitignore` is set.
 - Shipped adapters are Claude Code (`CLAUDE.md` plus `.claude/skills` symlinks), Cursor (`.cursor/rules`), and Codex (root `AGENTS.md` only). Other tools that already read `AGENTS.md` get no extra file.
 - Lint and format skip tools the project does not have. Git hooks and agent hooks call shared scripts and do not add a tool folder beyond `.claude`, `.cursor`, `.agents`, and `.github`.
-- The primary install command is `npx github:thiendev2109/agent-handoff-kit`. It needs git access to this private repository. If that clone fails, the fallbacks are in `README.md`: `git ls-remote`, `gh repo clone` plus `bash install.sh`, or `npx --yes ./agent-handoff-kit-<version>.tgz`. There is no build step. npm publish stays manual.
+- The primary install command is `npx github:orolab-studio/agent-handoff-kit`. It needs git access to this repository. If that clone fails, the fallbacks are in `README.md`: `git ls-remote`, `gh repo clone` plus `bash install.sh`, or `npx --yes ./agent-handoff-kit-<version>.tgz`. There is no build step. npm publish stays manual.
 
 ## Open questions
 

@@ -4,7 +4,7 @@ The package stays `"private": true`. CI does not publish it to the npm registry.
 
 ## GitHub release tarball
 
-This is the install path that does not ask `npx` to clone the private repository.
+This is the install path that does not ask `npx` to clone the repository.
 
 1. Bump `version` in `package.json` when the release should be a new tarball name.
 2. Tag that commit and push the tag: `git tag v0.1.0 && git push origin v0.1.0`. The tag should match the package version (`v` plus the `version` field).
@@ -18,9 +18,9 @@ npx --yes ./agent-handoff-kit-0.1.0.tgz --target <dir>
 
 Use a relative path. `npx` treats an absolute `.tgz` path as a program to execute.
 
-`gh release download v0.1.0 --repo thiendev2109/agent-handoff-kit --pattern '*.tgz'` downloads the asset when `gh` is logged in. That still needs access to this private repository. Someone who already downloaded the file can pass the tarball across.
+`gh release download v0.1.0 --repo orolab-studio/agent-handoff-kit --pattern '*.tgz'` downloads the asset when `gh` is logged in. That needs `gh` to be logged in to GitHub. Someone who already downloaded the file can pass the tarball across.
 
-`gh repo clone thiendev2109/agent-handoff-kit` then `bash install.sh --target <dir>` is the other fallback. `gh` uses GitHub credentials, which can exist when the git credential helper `npx` uses does not.
+`gh repo clone orolab-studio/agent-handoff-kit` then `bash install.sh --target <dir>` is the other fallback. `gh` uses GitHub credentials, which can exist when the git credential helper `npx` uses does not.
 
 ## npm registry, later
 
@@ -32,4 +32,4 @@ When the owner wants the package on npm:
 4. Update `README.md` and `AGENTS.md` so the primary install line matches what was published.
 5. Do not add a workflow that publishes on tag. Publishing stays a manual step.
 
-Until that publish, `npx github:thiendev2109/agent-handoff-kit` remains the primary command, and it needs git credentials that can read this private repository.
+Until that publish, `npx github:orolab-studio/agent-handoff-kit` remains the primary command, and it needs git to be able to clone this repository.

@@ -47,9 +47,9 @@ Newest decisions stay with the older ones. Do not delete an entry. Mark it `supe
 ## D7 - npx installs from GitHub and recreates symlinks
 - date: 2026-12-08
 - status: accepted (gitignore merge narrowed by D8)
-- context: The kit should install with `npx github:thiendev2109/agent-handoff-kit` without a manual clone and without publishing to npm. npm pack may store `.claude/skills`, `.claude/agents`, and `.cursor/agents` as ordinary files. Windows may not have bash.
+- context: The kit should install with `npx github:orolab-studio/agent-handoff-kit` without a manual clone and without publishing to npm. npm pack may store `.claude/skills`, `.claude/agents`, and `.cursor/agents` as ordinary files. Windows may not have bash.
 - decision: `bin/cli.js` is the package bin. It runs `bash install.sh` when bash is on PATH, and otherwise copies the kit with Node. Both paths read `templates/install-files.txt` and `templates/symlinks.txt`, and those paths are always installed as symlinks. Existing files are skipped. `core.hooksPath` is set only when it is empty. `package.json` is `private`. There is no prepare script.
-- consequences: The private GitHub repository stays the install source, so git must be able to clone it. Python 3 is still required to seed `docs/continuity`. The Node fallback copies a symlink target only when the OS refuses to create the symlink. npm install renames a packed `.gitignore` to `.npmignore`, so the suggested ignore patterns live in `templates/gitignore.txt`. How an existing `.gitignore` is treated is narrowed by D8.
+- consequences: The GitHub repository stays the install source, so git must be able to clone it. Python 3 is still required to seed `docs/continuity`. The Node fallback copies a symlink target only when the OS refuses to create the symlink. npm install renames a packed `.gitignore` to `.npmignore`, so the suggested ignore patterns live in `templates/gitignore.txt`. How an existing `.gitignore` is treated is narrowed by D8.
 
 ## D8 - Install into a product repo does not take over that repo
 - date: 2026-12-09

@@ -127,21 +127,21 @@ Roles live once in `.agents/agents/` (planner, implementer, tester, reviewer, de
 Primary install, without cloning:
 
 ```bash
-npx github:thiendev2109/agent-handoff-kit --target <dir> [--idea "text"] [--force]
+npx github:orolab-studio/agent-handoff-kit --target <dir> [--idea "text"] [--force]
 ```
 
-The GitHub repository is private, and `package.json` stays `"private": true` (nothing is on the npm registry until the owner publishes it; see `PUBLISHING.md`). `npx` clones with git before this kit's code runs. If those credentials cannot read the repository, git exits 128 and the only text you see may be npm's upgrade notice.
+The GitHub repository is public, and `package.json` stays `"private": true` (nothing is on the npm registry until the owner publishes it; see `PUBLISHING.md`). `npx` clones with git before this kit's code runs. If those credentials cannot read the repository, git exits 128 and the only text you see may be npm's upgrade notice.
 
 Check access:
 
 ```bash
-git ls-remote https://github.com/thiendev2109/agent-handoff-kit
+git ls-remote https://github.com/orolab-studio/agent-handoff-kit
 ```
 
 If that fails, install without asking `npx` to clone:
 
 ```bash
-gh repo clone thiendev2109/agent-handoff-kit
+gh repo clone orolab-studio/agent-handoff-kit
 bash install.sh --target <dir>
 ```
 

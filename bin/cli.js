@@ -42,19 +42,19 @@ sentinel is missing. An existing .gitignore is left untouched unless
 git setting is empty. If it is already set, this prints the command to switch
 or to chain hooks.
 
-Without cloning, from a machine that can git-read the private repository:
+Without cloning, from a machine that can git-read the repository:
 
-  npx github:thiendev2109/agent-handoff-kit --target <dir> [--idea "text"] [--force]
+  npx github:orolab-studio/agent-handoff-kit --target <dir> [--idea "text"] [--force]
 
 Add --yes in a script so npx does not ask first. The package is private and
 is not on the npm registry (see PUBLISHING.md). There is no build step.
 
-If npx exits 128, git could not read the private repository. This program
+If npx exits 128, git could not read the repository. This program
 has not started, so the only text may be npm's upgrade notice. Check with:
 
-  git ls-remote https://github.com/thiendev2109/agent-handoff-kit
+  git ls-remote https://github.com/orolab-studio/agent-handoff-kit
 
-Fallbacks: gh repo clone thiendev2109/agent-handoff-kit, then bash install.sh,
+Fallbacks: gh repo clone orolab-studio/agent-handoff-kit, then bash install.sh,
 or npx --yes ./agent-handoff-kit-<version>.tgz --target <dir>. From a checkout,
 bash install.sh does the same install. When bash is missing, this program
 copies the kit with Node and still refuses to overwrite an existing file.

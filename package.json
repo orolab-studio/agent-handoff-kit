@@ -29,7 +29,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/thiendev2109/agent-handoff-kit.git"
+    "url": "git+https://github.com/orolab-studio/agent-handoff-kit.git"
   },
   "license": "UNLICENSED"
 }
