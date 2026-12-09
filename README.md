@@ -11,8 +11,10 @@ The protocol is only in [`AGENTS.md`](AGENTS.md). That file is also what Codex r
 The primary install comes from the npm registry and does not need git or a clone.
 
 ```bash
-npx --yes @orolab/agent-handoff-kit --target ../my-app --idea "a shared grocery list for one household"
+npx --yes @orolab/agent-handoff-kit@latest --target ../my-app --idea "a shared grocery list for one household"
 ```
+
+`@latest` matters: `pnpx` (`pnpm dlx`) caches packages for about a day, so a bare package name can run an old version. `@latest` forces a fresh one.
 
 From GitHub instead: `npx --yes github:orolab-studio/agent-handoff-kit --target ../my-app --idea "a shared grocery list for one household"`. That form needs git to be able to clone `github.com/orolab-studio/agent-handoff-kit`. There is no build step. Release steps are in [`RELEASING.md`](RELEASING.md) (branch model, versioning, manual fallback, rollback) and [`PUBLISHING.md`](PUBLISHING.md).
 
@@ -64,7 +66,7 @@ bash install.sh --reseed --idea "a shared grocery list for one household"
 ## Existing project
 
 ```bash
-npx --yes @orolab/agent-handoff-kit --target /path/to/your/repo
+npx --yes @orolab/agent-handoff-kit@latest --target /path/to/your/repo
 ```
 
 From a checkout: `bash install.sh --target /path/to/your/repo`.
@@ -78,7 +80,7 @@ The installer scans the repo (README, manifests, recent commits) and writes `doc
 Run it again any time. A second run skips everything it already installed.
 
 ```bash
-npx --yes @orolab/agent-handoff-kit --dry-run --target .
+npx --yes @orolab/agent-handoff-kit@latest --dry-run --target .
 ```
 
 `bin/cli.js` runs `bash install.sh` when bash is on `PATH`. Without bash, the same program copies the files with Node. Both paths skip existing files, append the protocol to an existing `AGENTS.md` only once, leave an existing `.gitignore` alone unless `--patch-gitignore` is set, and set `git config core.hooksPath .githooks` only when that setting is empty. Python 3 is still required to seed `docs/continuity/`.
@@ -252,10 +254,10 @@ scripts/{install,check-continuity,test-install,scan_repo,seed_state,select_next,
 
 Bộ kit này để agent nào mở repo cũng tiếp tục được việc, không cần giải thích lại.
 
-- Lấy kit: `npx --yes @orolab/agent-handoff-kit --target <thư-mục>` (từ npm). Cách khác từ GitHub: `npx --yes github:orolab-studio/agent-handoff-kit --target <thư-mục>`. Nếu lệnh thoát 128, git chưa đọc được repo (npx dừng trước khi kit chạy). Kiểm tra bằng `git ls-remote https://github.com/orolab-studio/agent-handoff-kit`. Cách khác: `gh repo clone orolab-studio/agent-handoff-kit` rồi `bash install.sh`, hoặc `npx --yes ./orolab-agent-handoff-kit-<version>.tgz`. Xem `PUBLISHING.md`.
-- Ý tưởng mới: `npx --yes @orolab/agent-handoff-kit --target ../du-an --idea "ý tưởng bằng lời thường"`
+- Lấy kit: `npx --yes @orolab/agent-handoff-kit@latest --target <thư-mục>` (từ npm). Cách khác từ GitHub: `npx --yes github:orolab-studio/agent-handoff-kit --target <thư-mục>`. Nếu lệnh thoát 128, git chưa đọc được repo (npx dừng trước khi kit chạy). Kiểm tra bằng `git ls-remote https://github.com/orolab-studio/agent-handoff-kit`. Cách khác: `gh repo clone orolab-studio/agent-handoff-kit` rồi `bash install.sh`, hoặc `npx --yes ./orolab-agent-handoff-kit-<version>.tgz`. Xem `PUBLISHING.md`.
+- Ý tưởng mới: `npx --yes @orolab/agent-handoff-kit@latest --target ../du-an --idea "ý tưởng bằng lời thường"`
 - Cách khác, sau khi clone: `bash install.sh --target ../du-an`
-- Repo có sẵn: `npx --yes @orolab/agent-handoff-kit --target .` — không ghi đè file đã tồn tại. `.gitignore` có sẵn không bị sửa trừ khi có `--patch-gitignore` (gợi ý nằm ở `.gitignore.continuity`). `core.hooksPath` đã có thì được giữ nguyên và in lệnh bật hoặc `--chain-hooks`.
+- Repo có sẵn: `npx --yes @orolab/agent-handoff-kit@latest --target .` — không ghi đè file đã tồn tại. `.gitignore` có sẵn không bị sửa trừ khi có `--patch-gitignore` (gợi ý nằm ở `.gitignore.continuity`). `core.hooksPath` đã có thì được giữ nguyên và in lệnh bật hoặc `--chain-hooks`.
 - Trong agent, gõ `làm tiếp` hoặc `continue`
 - Tool không tự đọc file thì dán: `Read AGENTS.md and follow it. Then read docs/continuity/STATUS.md and docs/continuity/NOW.md and do that task.`
 

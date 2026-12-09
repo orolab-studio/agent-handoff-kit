@@ -127,7 +127,7 @@ Roles live once in `.agents/agents/` (planner, implementer, tester, reviewer, de
 Primary install, without cloning:
 
 ```bash
-npx --yes @orolab/agent-handoff-kit --target <dir> [--idea "text"] [--force]
+npx --yes @orolab/agent-handoff-kit@latest --target <dir> [--idea "text"] [--force]
 ```
 
 From GitHub instead: `npx --yes github:orolab-studio/agent-handoff-kit --target <dir>`. That form needs git to be able to clone the repository. If git cannot read it, git exits 128 and the only text you see may be npm's upgrade notice.
