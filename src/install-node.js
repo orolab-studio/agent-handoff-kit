@@ -160,6 +160,32 @@ function appendProtocol(dest, src, dryRun) {
   log('append AGENTS.md (existing file kept, protocol added)');
 }
 
+const PR_TEMPLATE = '.github/PULL_REQUEST_TEMPLATE.md';
+
+// A PR template the target already has under another name (GitHub reads any
+// of these), so the kit does not add a second one. Names are compared exactly,
+// so a case-insensitive file system does not hide the kit's own file.
+function otherPrTemplate(target) {
+  for (const dir of ['', '.github/', 'docs/']) {
+    let names;
+    try {
+      names = fs.readdirSync(path.join(target, dir));
+    } catch {
+      continue;
+    }
+    for (const name of ['pull_request_template.md', 'PULL_REQUEST_TEMPLATE.md']) {
+      if (dir + name === PR_TEMPLATE) continue;
+      if (names.includes(name)) return dir + name;
+    }
+  }
+  try {
+    if (fs.statSync(path.join(target, '.github/PULL_REQUEST_TEMPLATE')).isDirectory()) return '.github/PULL_REQUEST_TEMPLATE/';
+  } catch {
+    // none
+  }
+  return '';
+}
+
 function copyItem(rel, links, target, force, dryRun) {
   const src = path.join(KIT, rel);
   const dest = path.join(target, rel);
@@ -188,6 +214,13 @@ function copyItem(rel, links, target, force, dryRun) {
     return;
   }
   if (!exists(src)) fail(`error: kit is missing ${rel}`, 1);
+  if (rel === PR_TEMPLATE) {
+    const own = otherPrTemplate(target);
+    if (own) {
+      log(`skip ${rel} (repo has its own PR template: ${own})`);
+      return;
+    }
+  }
   if (rel === 'AGENTS.md' && isFile(dest)) {
     appendProtocol(dest, src, dryRun);
     return;

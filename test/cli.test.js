@@ -293,3 +293,43 @@ test('every tool file in the install list has a tool entry and symlinks stay lis
     assert.equal(Boolean(owner), isToolPath, `${item} tool entry`);
   }
 });
+
+test('setup installs the PR template with ticket, backlog, screenshot, and evidence sections', () => {
+  const kit = fs.readFileSync(path.join(ROOT, '.github/PULL_REQUEST_TEMPLATE.md'), 'utf8');
+  assert.deepEqual(kit.match(/^## .+$/gm), [
+    '## Reference / Ticket',
+    '## Backlog link',
+    '## Summary',
+    '## Acceptance',
+    '## Screenshots / recordings (if any)',
+    '## Evidence artifacts (if any)',
+    '## Checklist',
+  ]);
+  const section = (name) => kit.split(`## ${name}`)[1].split('\n## ')[0];
+  assert.match(section('Reference / Ticket'), /<!-- Required\./);
+  assert.match(section('Backlog link'), /docs\/continuity\/BACKLOG\.md/);
+  assert.match(section('Backlog link'), /T7/);
+  assert.match(section('Screenshots / recordings (if any)'), /<!-- Optional\..*before and after/);
+  assert.match(section('Evidence artifacts (if any)'), /<!-- Optional\..*Playwright traces/);
+  for (const env of [{}, { AGENT_HANDOFF_KIT_NO_BASH: '1' }]) {
+    const dir = tmp();
+    assert.equal(run(['setup', dir, '--tool', 'codex'], { env }).code, 0);
+    assert.equal(fs.readFileSync(path.join(dir, '.github/PULL_REQUEST_TEMPLATE.md'), 'utf8'), kit);
+  }
+});
+
+test('setup leaves a PR template the repo already has under another name', () => {
+  for (const env of [{}, { AGENT_HANDOFF_KIT_NO_BASH: '1' }]) {
+    for (const own of ['.github/pull_request_template.md', 'docs/PULL_REQUEST_TEMPLATE.md', '.github/PULL_REQUEST_TEMPLATE/feature.md']) {
+      const dir = tmp();
+      fs.mkdirSync(path.dirname(path.join(dir, own)), { recursive: true });
+      fs.writeFileSync(path.join(dir, own), '# Ours\n');
+      const { code, out } = run(['setup', dir, '--tool', 'codex', '--verbose'], { env });
+      assert.equal(code, 0);
+      assert.match(out, /^skip \.github\/PULL_REQUEST_TEMPLATE\.md \(repo has its own PR template: /m);
+      assert.equal(fs.readFileSync(path.join(dir, own), 'utf8'), '# Ours\n');
+      const names = fs.existsSync(path.join(dir, '.github')) ? fs.readdirSync(path.join(dir, '.github')) : [];
+      assert.ok(!names.includes('PULL_REQUEST_TEMPLATE.md'));
+    }
+  }
+});

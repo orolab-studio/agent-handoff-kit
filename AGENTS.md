@@ -71,6 +71,7 @@ Do this before you stop, including after a one-word `continue`:
 - Update `STATUS.md`: `updated`, `health`, `active_task`, `next_action`.
 - Point `NOW.md` at the new next task, or `none`.
 - Commit the state files with the work. If the work commit already exists, make a follow-up commit for the state.
+- When you open a PR, fill the PR template (`.github/PULL_REQUEST_TEMPLATE.md`): `Reference / Ticket` is required (a link, an ID, or `none` with a reason), `Backlog link` names the task id (`T<n>`) and any decision (`D<n>`). `Screenshots / recordings` and `Evidence artifacts` (test reports, logs, CI run links, coverage, Playwright traces) are optional.
 
 Handoff shape:
 

@@ -203,6 +203,7 @@ CLAUDE.md                 @AGENTS.md import + pointer
 .githooks/{pre-commit,commit-msg,pre-push}
 install.sh
 .github/workflows/continuity.yml      copied into target repos
+.github/PULL_REQUEST_TEMPLATE.md      copied unless the repo has its own PR template
 .github/workflows/kit-selftest.yml    kit CI only; not installed
 .github/workflows/release.yml         tag tarball; not installed
 docs/continuity/{VISION,STATUS,BACKLOG,NOW,DECISIONS,HANDOFF,README}.md
