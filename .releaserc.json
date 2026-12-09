@@ -40,7 +40,7 @@
         "assets": [
           {
             "path": "release-assets/*.tgz",
-            "label": "npm tarball (install without git: npx --yes ./<file>.tgz --target <dir>)"
+            "label": "npm tarball (install without git: npx --yes ./<file>.tgz setup <dir>)"
           }
         ]
       }

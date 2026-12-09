@@ -33,3 +33,13 @@ Selection rule lives in AGENTS.md. Lower priority runs first. A `doing` task bea
 - status: done
 - priority: 60
 - acceptance: PRs target develop. A push to main runs selftest and continuity, then semantic-release publishes @orolab/agent-handoff-kit to npm with provenance, tags vX.Y.Z, attaches the npm pack tarball to a GitHub Release, and syncs main back into develop. PRs into main show a release preview. RELEASING.md, PUBLISHING.md, README.md, and AGENTS.md describe the flow, and bash scripts/test-install.sh passes.
+
+### T7 - Align the CLI and docs with specs-driven-kit
+- status: done
+- priority: 70
+- acceptance: `ahk setup`, `check`, `status`, and `doctor` exist, old flags still install, `--tool` limits the files, README follows the specs-driven-kit order, and bash scripts/test-install.sh passes.
+
+### T8 - Ship a PR template with ticket, backlog, screenshot, and evidence sections
+- status: done
+- priority: 80
+- acceptance: Setup installs `.github/PULL_REQUEST_TEMPLATE.md` with a required `Reference / Ticket`, a `Backlog link` to the `T<n>` task, and optional `Screenshots / recordings (if any)` and `Evidence artifacts (if any)` sections, and skips it when the repo already has a PR template under another name. The reviewer role and AGENTS.md treat the ticket as required and the other two as optional. bash scripts/test-install.sh passes.

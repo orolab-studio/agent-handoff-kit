@@ -6,6 +6,7 @@ set -euo pipefail
 KIT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 TARGET=""
+TOOLS=""
 IDEA=""
 DRY=0
 RESEED=0
@@ -16,17 +17,21 @@ HOOKS_NOTE=""
 
 usage() {
   cat <<'EOF'
-usage: install.sh [--target DIR] [--idea TEXT] [--reseed] [--force]
+usage: install.sh [--target DIR] [--tool LIST] [--idea TEXT] [--reseed] [--force]
                   [--patch-gitignore] [--chain-hooks] [--dry-run]
 
   --target DIR        Project to install into. Default: current directory.
+  --tool LIST         Comma-separated tools to install files for: claude, cursor,
+                      codex. Default: all. AGENTS.md, .agents/, docs/continuity/
+                      and scripts/ are always installed.
   --idea TEXT         Raw product idea. Seeds a bootstrap task instead of a README scan.
   --reseed            Replace docs/continuity state files. Kit files are still kept
                       unless you also pass --force.
   --force             Replace kit files that already exist. Never replaces AGENTS.md;
                       an existing AGENTS.md gets the protocol appended once.
-  --patch-gitignore   Append kit patterns to an existing .gitignore. Without this
-                      flag an existing .gitignore is not modified.
+  --patch-gitignore   Also append the suggested extras (node_modules/, tool
+                      overrides) to an existing .gitignore. Local-state lines
+                      are always appended, once.
   --chain-hooks       When core.hooksPath already points at a directory, write
                       missing wrapper hooks there that call .githooks/*. Never
                       overwrites an existing hook file.
@@ -34,8 +39,9 @@ usage: install.sh [--target DIR] [--idea TEXT] [--reseed] [--force]
 
 Existing files are skipped. The one intentional edit of an existing file is
 AGENTS.md: its original text stays, and the protocol is appended once when the
-sentinel is missing. An existing .gitignore is left untouched unless
---patch-gitignore is set. core.hooksPath is set to .githooks only when that
+sentinel is missing. An existing .gitignore keeps its lines and gains the
+missing local-state lines (templates/gitignore-local.txt) under one header;
+the other suggestions need --patch-gitignore. core.hooksPath is set to .githooks only when that
 setting is empty.
 EOF
 }
@@ -48,6 +54,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --idea)
       IDEA="${2:-}"
+      shift 2
+      ;;
+    --tool)
+      TOOLS="${2:-}"
       shift 2
       ;;
     --reseed) RESEED=1; shift ;;
@@ -63,6 +73,19 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+if [[ -n "$TOOLS" ]]; then
+  TOOLS=",${TOOLS//[[:space:]]/},"
+  for name in ${TOOLS//,/ }; do
+    case "$name" in
+      claude|cursor|codex) ;;
+      *)
+        echo "error: unknown tool: $name (choose claude, cursor, codex)" >&2
+        exit 2
+        ;;
+    esac
+  done
+fi
 
 if [[ -z "$TARGET" ]]; then
   TARGET="$(pwd)"
@@ -124,6 +147,34 @@ load_items() {
   fi
 }
 
+# Prints the tool an item belongs to (claude, cursor, codex) or nothing for
+# shared files. templates/tools.txt maps a path or a directory prefix (ends in /).
+item_tool() {
+  local rel="$1"
+  local file="$KIT/templates/tools.txt"
+  local tool path
+  [[ -f "$file" ]] || return 0
+  while read -r tool path || [[ -n "${tool:-}" ]]; do
+    [[ -z "${tool:-}" || "${tool:0:1}" == "#" ]] && continue
+    if [[ "$path" == */ ]]; then
+      if [[ "$rel" == "$path"* ]]; then
+        printf '%s\n' "$tool"
+        return 0
+      fi
+    elif [[ "$rel" == "$path" ]]; then
+      printf '%s\n' "$tool"
+      return 0
+    fi
+  done < "$file"
+  return 0
+}
+
+tool_selected() {
+  local tool
+  tool="$(item_tool "$1")"
+  [[ -z "$TOOLS" || -z "$tool" || "$TOOLS" == *",$tool,"* ]]
+}
+
 # Lexical normalizer. Intermediate directories do not need to exist, which
 # matters when npm pack omitted a symlink and left no directory behind.
 normalize_path() {
@@ -166,6 +217,31 @@ expected_symlink() {
       return 0
     fi
   done < "$file"
+  return 1
+}
+
+# Print the path of a PR template the target already has under another name
+# (GitHub reads any of these), so the kit does not add a second one.
+other_pr_template() {
+  # Names are compared exactly, so a case-insensitive file system does not
+  # mistake the kit's own file for another template.
+  local dir name entry
+  for dir in "" ".github/" "docs/"; do
+    [[ -d "$TARGET/$dir" ]] || continue
+    for name in pull_request_template.md PULL_REQUEST_TEMPLATE.md; do
+      [[ "$dir$name" == ".github/PULL_REQUEST_TEMPLATE.md" ]] && continue
+      for entry in "$TARGET/$dir"*; do
+        if [[ "${entry##*/}" == "$name" && -f "$entry" ]]; then
+          echo "$dir$name"
+          return 0
+        fi
+      done
+    done
+  done
+  if [[ -d "$TARGET/.github/PULL_REQUEST_TEMPLATE" ]]; then
+    echo ".github/PULL_REQUEST_TEMPLATE/"
+    return 0
+  fi
   return 1
 }
 
@@ -218,6 +294,11 @@ copy_item() {
     echo "error: kit is missing $rel" >&2
     exit 1
   fi
+  local own_pr=""
+  if [[ "$rel" == ".github/PULL_REQUEST_TEMPLATE.md" ]] && own_pr="$(other_pr_template)"; then
+    echo "skip $rel (repo has its own PR template: $own_pr)"
+    return
+  fi
   if [[ "$rel" == "AGENTS.md" && ( -f "$dest" ) ]]; then
     append_protocol "$dest" "$src"
     return
@@ -251,6 +332,38 @@ copy_item() {
   fi
 }
 
+LOCAL_HEADER="# agent-handoff-kit: local and runtime state"
+
+# Appends the local and runtime state lines from templates/gitignore-local.txt
+# that .gitignore does not list yet. Idempotent; existing lines are not touched.
+append_local_gitignore() {
+  local quiet="${1:-}"
+  local dest="$TARGET/.gitignore"
+  local -a add=()
+  local line
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ -z "$line" || "$line" == \#* ]] && continue
+    grep -F -x -q -- "$line" "$dest" || add+=("$line")
+  done < "$KIT/templates/gitignore-local.txt"
+  [[ "${#add[@]}" -eq 0 ]] && return 0
+  if [[ "$DRY" -eq 1 ]]; then
+    for line in "${add[@]}"; do
+      echo "would add gitignore pattern $line"
+    done
+    return 0
+  fi
+  if [[ -s "$dest" && -n "$(tail -c 1 "$dest")" ]]; then
+    printf '\n' >> "$dest"
+  fi
+  if ! grep -F -x -q -- "$LOCAL_HEADER" "$dest"; then
+    printf '\n%s\n' "$LOCAL_HEADER" >> "$dest"
+  fi
+  for line in "${add[@]}"; do
+    printf '%s\n' "$line" >> "$dest"
+    [[ -n "$quiet" ]] || echo "gitignore add $line"
+  done
+}
+
 # Patterns live in templates/gitignore.txt because npm pack renames a packed
 # .gitignore to .npmignore. Creating .gitignore is fine. Appending to one that
 # already exists is not, unless --patch-gitignore is set.
@@ -262,15 +375,21 @@ merge_gitignore() {
     echo "error: kit is missing templates/gitignore.txt" >&2
     exit 1
   fi
+  if [[ ! -f "$KIT/templates/gitignore-local.txt" ]]; then
+    echo "error: kit is missing templates/gitignore-local.txt" >&2
+    exit 1
+  fi
   if [[ ! -f "$dest" ]]; then
     if [[ "$DRY" -eq 1 ]]; then
       echo "would copy .gitignore"
     else
       cp "$src" "$dest"
+      append_local_gitignore quiet
       echo "copy .gitignore"
     fi
     return
   fi
+  append_local_gitignore
   local -a missing=()
   local line
   while IFS= read -r line || [[ -n "$line" ]]; do
@@ -300,7 +419,7 @@ merge_gitignore() {
     done
     return
   fi
-  echo "skip .gitignore (exists; not modified). Suggested lines:"
+  echo "skip .gitignore extras (not appended). Suggested lines:"
   local pattern
   for pattern in "${missing[@]}"; do
     echo "  $pattern"
@@ -316,7 +435,7 @@ merge_gitignore() {
   fi
   {
     echo "# Suggested .gitignore lines from the continuity kit."
-    echo "# The existing .gitignore was not modified."
+    echo "# These lines were not appended to .gitignore."
     echo "# Append these yourself, or re-run the installer with --patch-gitignore."
     echo
     for pattern in "${missing[@]}"; do
@@ -422,6 +541,7 @@ if [[ ! -f "$KIT/templates/symlinks.txt" ]]; then
 fi
 load_items
 for rel in "${ITEMS[@]}"; do
+  tool_selected "$rel" || continue
   copy_item "$rel"
 done
 merge_gitignore

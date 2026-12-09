@@ -15,13 +15,13 @@ Every GitHub Release has `orolab-agent-handoff-kit-<version>.tgz` attached. On a
 
 ```bash
 gh release download vX.Y.Z --repo orolab-studio/agent-handoff-kit --pattern '*.tgz'
-npx --yes ./orolab-agent-handoff-kit-X.Y.Z.tgz --target <dir>
+npx --yes ./orolab-agent-handoff-kit-X.Y.Z.tgz setup <dir>
 ```
 
 Use a relative path. `npx` treats an absolute `.tgz` path as a program to execute. On a checkout, `npm pack` writes the same tarball.
 
 Other install paths:
 
-- `npx --yes @orolab/agent-handoff-kit@latest --target <dir>` from npm.
-- `npx --yes github:orolab-studio/agent-handoff-kit --target <dir>` needs git access to this repository.
+- `npx --yes @orolab/agent-handoff-kit@latest setup <dir>` from npm.
+- `npx --yes github:orolab-studio/agent-handoff-kit setup <dir>` needs git access to this repository.
 - `gh repo clone orolab-studio/agent-handoff-kit` then `bash install.sh --target <dir>`.

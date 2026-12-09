@@ -1,9 +1,4 @@
 # Personal agent overrides. Tools skip gitignored instruction files, or should.
-CLAUDE.local.md
-AGENTS.local.md
 .qwen/QWEN.local.md
 CRUSH.local.md
-docs/continuity/*.local.md
-__pycache__/
-*.pyc
 node_modules/
