@@ -51,6 +51,8 @@ A breaking change bumps the major version even below 1.0.0 (semantic-release def
 
 `[skip ci]` and the fact that pushes made with `GITHUB_TOKEN` do not start new runs prevent a release loop.
 
+`conventional-changelog-conventionalcommits` is pinned to 8.x because `@semantic-release/release-notes-generator` 14.x ships `conventional-changelog-writer` 8; the 10.x preset needs writer 9 and breaks note generation. Bump them together.
+
 Never edit the version or `CHANGELOG.md` by hand and never push to `main` yourself.
 
 ### If a run fails
