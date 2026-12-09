@@ -1,40 +1,27 @@
 # Publishing
 
-The package is set up to publish to the npm registry as `@orolab/agent-handoff-kit` with public access. CI does not publish it. The owner publishes by hand.
+The kit is published to npm as `@orolab/agent-handoff-kit` (public, MIT) by CI. Nobody publishes by hand in the normal flow.
 
-## GitHub release tarball
+The branch model (`develop` -> PR -> `main`), Conventional Commit rules, the release pipeline, the manual fallback, rollback, and token rotation are in [`RELEASING.md`](RELEASING.md). In short:
 
-This is the install path that does not ask `npx` to clone the repository.
+- Work on branches from `develop`; PRs use `gh pr create --base develop` and are squash-merged.
+- `feat:` is a minor release, `fix:`/`perf:` are patch releases, `!` or `BREAKING CHANGE:` is major; `docs:`, `chore:`, `ci:`, `test:`, `refactor:`, `style:`, `build:` do not release.
+- A merge commit from `develop` into `main` triggers `.github/workflows/release.yml`: selftest and continuity gates, then semantic-release (npm with provenance, tag, `CHANGELOG.md`, GitHub Release with the tarball), then `main` is merged back into `develop`.
+- Do not push to `main`, tag, bump the version, or run `npm publish` locally.
 
-1. Bump `version` in `package.json` when the release should be a new tarball name.
-2. Tag that commit and push the tag: `git tag v0.1.0 && git push origin v0.1.0`. The tag should match the package version (`v` plus the `version` field).
-3. `.github/workflows/release.yml` runs `npm pack` and attaches `agent-handoff-kit-<version>.tgz` to that GitHub release. It does not run `npm publish`.
+## Install a release without git
 
-On a machine that already has a checkout, `npm pack` writes the same tarball. Copy it to the machine that will install, then:
-
-```bash
-npx --yes ./agent-handoff-kit-0.1.0.tgz --target <dir>
-```
-
-Use a relative path. `npx` treats an absolute `.tgz` path as a program to execute.
-
-`gh release download v0.1.0 --repo orolab-studio/agent-handoff-kit --pattern '*.tgz'` downloads the asset when `gh` is logged in. That needs `gh` to be logged in to GitHub. Someone who already downloaded the file can pass the tarball across.
-
-`gh repo clone orolab-studio/agent-handoff-kit` then `bash install.sh --target <dir>` is the other fallback. `gh` uses GitHub credentials, which can exist when the git credential helper `npx` uses does not.
-
-## npm registry
-
-The npm package name is `@orolab/agent-handoff-kit`, and the license is MIT (see `LICENSE`). Once it is published, the primary install is:
+Every GitHub Release has `orolab-agent-handoff-kit-<version>.tgz` attached. On a machine that cannot clone the repository:
 
 ```bash
-npx --yes @orolab/agent-handoff-kit --target <dir>
+gh release download vX.Y.Z --repo orolab-studio/agent-handoff-kit --pattern '*.tgz'
+npx --yes ./orolab-agent-handoff-kit-X.Y.Z.tgz --target <dir>
 ```
 
-To publish a new version by hand:
+Use a relative path. `npx` treats an absolute `.tgz` path as a program to execute. On a checkout, `npm pack` writes the same tarball.
 
-1. Bump `version` in `package.json`.
-2. From a clean checkout of that commit, run `npm publish --access public`. The name is scoped, so public access is required; `publishConfig.access` in `package.json` sets it.
-3. Update `README.md` and `AGENTS.md` if the install line changes.
-4. Do not add a workflow that publishes on tag. Publishing stays a manual step.
+Other install paths:
 
-The GitHub form, `npx --yes github:orolab-studio/agent-handoff-kit`, still works as a secondary option. It needs git to be able to clone this repository.
+- `npx --yes @orolab/agent-handoff-kit --target <dir>` from npm.
+- `npx --yes github:orolab-studio/agent-handoff-kit --target <dir>` needs git access to this repository.
+- `gh repo clone orolab-studio/agent-handoff-kit` then `bash install.sh --target <dir>`.

@@ -1,0 +1,52 @@
+# Kit repository only. install.sh does not copy this file into target repos.
+# Dry run on pull requests into main: prints the version that would be released.
+# Nothing is tagged, committed, or published.
+name: release-preview
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  preview:
+    # A fork PR gets a read-only token, so it cannot run the dry run.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Keep only the analysis plugins
+        run: |
+          node -e '
+            const fs = require("fs");
+            const rc = JSON.parse(fs.readFileSync(".releaserc.json", "utf8"));
+            rc.plugins = rc.plugins.filter((p) => /commit-analyzer|release-notes-generator/.test(Array.isArray(p) ? p[0] : p));
+            fs.writeFileSync(".releaserc.json", JSON.stringify(rc, null, 2));
+          '
+      - name: Next version if this PR is merged into main
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -o pipefail
+          npx semantic-release --dry-run --no-ci --branches "$HEAD_REF" | tee preview.log
+          next="$(grep -oE 'The next release version is [0-9A-Za-z.+-]+' preview.log | awk '{print $NF}' || true)"
+          {
+            echo "## Release preview"
+            echo
+            if [[ -n "$next" ]]; then
+              echo "Merging into main would publish **${next}** (tag v${next}) to npm as @orolab/agent-handoff-kit."
+            else
+              echo "No releasable commits (feat, fix, perf, or a breaking change). Merging into main does not publish."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -154,6 +154,32 @@ fi
 if grep -E -v '^[[:space:]]*(#|$)' templates/install-files.txt | grep -F -q 'kit-selftest.yml'; then
   fail "install manifest ships kit-selftest.yml"
 fi
+
+# Release pipeline: semantic-release config and the workflows that drive it.
+[[ -f .releaserc.json ]] || fail ".releaserc.json is missing"
+node -e '
+const rc = JSON.parse(require("fs").readFileSync(".releaserc.json", "utf8"));
+const names = rc.plugins.map((p) => (Array.isArray(p) ? p[0] : p));
+for (const n of ["commit-analyzer", "release-notes-generator", "changelog", "npm", "git", "github"]) {
+  if (!names.includes("@semantic-release/" + n)) { console.error("missing plugin " + n); process.exit(1); }
+}
+if (JSON.stringify(rc.branches) !== JSON.stringify(["main"])) { console.error("branches must be [main]"); process.exit(1); }
+const git = rc.plugins.find((p) => Array.isArray(p) && p[0] === "@semantic-release/git");
+if (!/\[skip ci\]/.test(git[1].message)) { console.error("release commit must carry [skip ci]"); process.exit(1); }
+' || fail ".releaserc.json does not describe the release pipeline"
+grep -q 'branches: \[main\]' .github/workflows/release.yml || fail "release.yml must run on main"
+grep -q 'id-token: write' .github/workflows/release.yml || fail "release.yml needs id-token: write"
+grep -q 'contents: write' .github/workflows/release.yml || fail "release.yml needs contents: write"
+grep -q 'NPM_CONFIG_PROVENANCE' .github/workflows/release.yml || fail "release.yml must publish with provenance"
+# shellcheck disable=SC2016
+grep -q 'NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}' .github/workflows/release.yml || fail "release.yml must read secrets.NPM_TOKEN"
+grep -q 'kit-selftest.yml' .github/workflows/release.yml || fail "release.yml must gate on the selftest"
+grep -q 'continuity.yml' .github/workflows/release.yml || fail "release.yml must gate on continuity"
+grep -q 'dry-run' .github/workflows/release-preview.yml || fail "release-preview.yml must be a dry run"
+grep -q 'branches: \[develop, main\]' .github/workflows/kit-selftest.yml || fail "kit-selftest must run on PRs to develop and main"
+if grep -E -v '^[[:space:]]*(#|$)' templates/install-files.txt | grep -F -q 'release-preview.yml'; then
+  fail "install manifest ships release-preview.yml"
+fi
 pass "check-continuity"
 
 echo
@@ -467,7 +493,8 @@ echo "=== npx pack ==="
 command -v node >/dev/null || fail "node is required"
 command -v npm >/dev/null || fail "npm is required"
 node -e 'const major = Number(process.versions.node.split(".")[0]); if (!(major >= 18)) process.exit(1)' || fail "Node.js 18 or newer is required"
-[[ "$(node "$ROOT/bin/cli.js" --version)" == "0.1.0" ]] || fail "cli --version was not 0.1.0"
+pkg_version="$(node -p 'require(process.argv[1]).version' "$ROOT/package.json")"
+[[ "$(node "$ROOT/bin/cli.js" --version)" == "$pkg_version" ]] || fail "cli --version was not $pkg_version"
 node "$ROOT/bin/cli.js" --help | grep -q 'npx github:orolab-studio/agent-handoff-kit' || fail "cli --help does not show the npx command"
 node "$ROOT/bin/cli.js" --help | grep -q 'git ls-remote https://github.com/orolab-studio/agent-handoff-kit' || fail "cli --help missing the git access check"
 node "$ROOT/bin/cli.js" --help | grep -q -- '--patch-gitignore' || fail "cli --help missing --patch-gitignore"
@@ -735,8 +762,12 @@ flutter = base / "flutter"
         sdk: flutter
     """), encoding="utf-8")
 (flutter / "lib" / "main.dart").write_text("void main() {}\n", encoding="utf-8")
-expect(flutter, "flutter build", "flutter test", "flutter analyze", "Flutter")
+expect(flutter, "none", "flutter test", "flutter analyze", "Flutter")
 assert scan(flutter)["commands"]["format"] == "dart format"
+for platform, build in (("android", "flutter build apk"), ("ios", "flutter build ios --no-codesign"), ("web", "flutter build web")):
+    (flutter / platform).mkdir()
+    expect(flutter, build, "flutter test", "flutter analyze", "Flutter")
+    (flutter / platform).rmdir()
 
 pure = base / "dart_pkg"
 pure.mkdir()
@@ -951,7 +982,7 @@ pass "node fallback gitignore and chain"
 echo
 echo "=== flutter repo via npm pack ==="
 flutter="$(mktemp -d)"
-mkdir -p "$flutter/lib" "$flutter/.husky"
+mkdir -p "$flutter/lib" "$flutter/.husky" "$flutter/android"
 cat > "$flutter/pubspec.yaml" <<'EOF'
 name: daily_logic
 environment:
@@ -975,7 +1006,7 @@ git -C "$flutter" config core.hooksPath .husky
 hash_tree "$flutter" /tmp/flutter-before.txt
 npx_install "$tgz" "$flutter" > /tmp/flutter-install.txt
 assert_same_files /tmp/flutter-before.txt "$flutter"
-grep -q '^- build: flutter build$' "$flutter/docs/continuity/STATUS.md" || fail "flutter build was not seeded"
+grep -q '^- build: flutter build apk$' "$flutter/docs/continuity/STATUS.md" || fail "flutter build apk was not seeded"
 grep -q '^- test: flutter test$' "$flutter/docs/continuity/STATUS.md" || fail "flutter test was not seeded"
 grep -q '^- lint: flutter analyze$' "$flutter/docs/continuity/STATUS.md" || fail "flutter analyze was not seeded"
 grep -q "left unchanged" /tmp/flutter-install.txt || fail "flutter install did not warn about hooksPath"

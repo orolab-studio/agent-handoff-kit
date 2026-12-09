@@ -215,6 +215,9 @@ else
   if printf '%s\n' "$manifest_entries" | grep -F -q 'release.yml'; then
     err "release.yml must not be installed into target repos"
   fi
+  if printf '%s\n' "$manifest_entries" | grep -F -q 'release-preview.yml'; then
+    err "release-preview.yml must not be installed into target repos"
+  fi
 fi
 
 if [[ -f .github/workflows/continuity.yml ]] && grep -F -q 'test-install.sh' .github/workflows/continuity.yml; then
