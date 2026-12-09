@@ -8,6 +8,18 @@ cd "$ROOT"
 marker="continuity-protocol-""canonical"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 RESULTS=()
+
+# An existing .gitignore keeps its own lines first and gains the local-state
+# block exactly once.
+assert_gitignore_kept() {
+  local before="$1"
+  local file="$2"
+  local size
+  size="$(wc -c < "$before" | tr -d ' ')"
+  [[ "$(head -c "$size" "$file")" == "$(cat "$before")" ]] || fail "$file lost or reordered its own lines"
+  [[ "$(grep -c -F -x 'CLAUDE.local.md' "$file")" == "1" ]] || fail "$file does not list CLAUDE.local.md once"
+  [[ "$(grep -c -F -x '# agent-handoff-kit: local and runtime state' "$file")" == "1" ]] || fail "$file local-state header is not there once"
+}
 pass() { echo "PASS: $1"; RESULTS+=("$1"); }
 
 # A PATH that can run the kit scripts and does not include dart or flutter.
@@ -145,7 +157,9 @@ pass "select_next"
 echo
 echo "=== kit check ==="
 bash scripts/check-continuity.sh
-cmp -s .gitignore templates/gitignore.txt || fail "templates/gitignore.txt drifted from .gitignore"
+while IFS= read -r pattern; do
+  grep -F -x -q -- "$pattern" .gitignore || fail "kit .gitignore is missing $pattern from the gitignore templates"
+done < <(grep -h -E -v '^[[:space:]]*(#|$)' templates/gitignore.txt templates/gitignore-local.txt)
 [[ -f .github/workflows/kit-selftest.yml ]] || fail "kit self-test workflow is missing"
 grep -q 'scripts/test-install.sh' .github/workflows/kit-selftest.yml || fail "kit self-test does not run test-install.sh"
 if grep -E -v '^[[:space:]]*(#|$)' templates/install-files.txt | grep -F -x -q 'scripts/test-install.sh'; then
@@ -270,12 +284,12 @@ count="$(grep -c "$marker" "$sample/AGENTS.md")"
 [[ "$count" == "1" ]] || fail "protocol appended $count times"
 grep -q "npm run test" "$sample/docs/continuity/STATUS.md" || fail "package.json test script was not seeded"
 grep -q "Sample shop" "$sample/docs/continuity/VISION.md" || fail "README title was not seeded"
-cmp -s "$sample/.gitignore.before" "$sample/.gitignore" || fail "existing .gitignore was modified"
-grep -q "CLAUDE.local.md" /tmp/sample-install.txt || fail "gitignore suggestions were not printed"
+assert_gitignore_kept "$sample/.gitignore.before" "$sample/.gitignore"
+grep -q "node_modules/" /tmp/sample-install.txt || fail "gitignore suggestions were not printed"
 [[ -f "$sample/.gitignore.continuity" ]] || fail "gitignore suggestion file was not written"
-grep -q "CLAUDE.local.md" "$sample/.gitignore.continuity" || fail "suggestion file missing a pattern"
-if grep -q "CLAUDE.local.md" "$sample/.gitignore"; then
-  fail "existing .gitignore was patched without --patch-gitignore"
+grep -q "node_modules/" "$sample/.gitignore.continuity" || fail "suggestion file missing a pattern"
+if grep -q "CRUSH.local.md" "$sample/.gitignore"; then
+  fail "existing .gitignore got the extras without --patch-gitignore"
 fi
 grep -q "phase: seeded" "$sample/docs/continuity/STATUS.md" || fail "existing repo was not marked seeded"
 echo "----- seeded STATUS.md -----"
@@ -495,10 +509,16 @@ command -v npm >/dev/null || fail "npm is required"
 node -e 'const major = Number(process.versions.node.split(".")[0]); if (!(major >= 18)) process.exit(1)' || fail "Node.js 18 or newer is required"
 pkg_version="$(node -p 'require(process.argv[1]).version' "$ROOT/package.json")"
 [[ "$(node "$ROOT/bin/cli.js" --version)" == "$pkg_version" ]] || fail "cli --version was not $pkg_version"
-node "$ROOT/bin/cli.js" --help | grep -q 'npx github:orolab-studio/agent-handoff-kit' || fail "cli --help does not show the npx command"
-node "$ROOT/bin/cli.js" --help | grep -q 'git ls-remote https://github.com/orolab-studio/agent-handoff-kit' || fail "cli --help missing the git access check"
-node "$ROOT/bin/cli.js" --help | grep -q -- '--patch-gitignore' || fail "cli --help missing --patch-gitignore"
+node "$ROOT/bin/cli.js" --help | grep -q '^ahk setup ' || fail "cli --help does not list setup"
+node "$ROOT/bin/cli.js" --help | grep -q '^ahk check ' || fail "cli --help does not list check"
+node "$ROOT/bin/cli.js" --help | grep -q 'In the agent chat, type /continue' || fail "cli --help does not name the agent command"
+node "$ROOT/bin/cli.js" setup --help | grep -q 'npx github:orolab-studio/agent-handoff-kit' || fail "setup --help does not show the npx command"
+node "$ROOT/bin/cli.js" setup --help | grep -q 'git ls-remote https://github.com/orolab-studio/agent-handoff-kit' || fail "setup --help missing the git access check"
+node "$ROOT/bin/cli.js" setup --help | grep -q -- '--patch-gitignore' || fail "setup --help missing --patch-gitignore"
+node "$ROOT/bin/cli.js" setup --help | grep -q -- '--tool' || fail "setup --help missing --tool"
 bash "$ROOT/install.sh" --help | grep -q -- '--chain-hooks' || fail "install.sh --help missing --chain-hooks"
+bash "$ROOT/install.sh" --help | grep -q -- '--tool' || fail "install.sh --help missing --tool"
+[[ "$(node -p 'Object.keys(require(process.argv[1]).bin).sort().join(",")' "$ROOT/package.json")" == "agent-handoff-kit,ahk" ]] || fail "package bins are not agent-handoff-kit and ahk"
 pack="$(mktemp -d)"; echo "{}" > "$pack/package.json"
 npm pack --pack-destination "$pack" --ignore-scripts --json > "$pack/pack.json"
 tgz="$(python3 - "$pack/pack.json" "$pack" <<'PY'
@@ -512,11 +532,20 @@ PY
 tar -tzf "$tgz" > "$pack/list.txt"
 for item in \
   package/bin/cli.js \
+  package/src/cli.js \
+  package/src/install-node.js \
+  package/src/select.js \
+  package/src/summary.js \
+  package/src/doctor.js \
+  package/templates/tools.txt \
+  package/scripts/check-continuity.sh \
   package/install.sh \
   package/package.json \
   package/AGENTS.md \
   package/CLAUDE.md \
   package/templates/gitignore.txt \
+  package/templates/gitignore-local.txt \
+  package/src/prune.js \
   package/.markdownlint.yaml \
   package/.github/workflows/continuity.yml \
   package/.agents/skills/continue/SKILL.md \
@@ -616,10 +645,10 @@ grep -q 'Original agents.' "$pre_npx/AGENTS.md" || fail "npx lost the original A
 head -n 1 "$pre_npx/AGENTS.md" | grep -q '# Keep me' || fail "npx replaced the AGENTS.md heading"
 count="$(grep -c "$marker" "$pre_npx/AGENTS.md")"
 [[ "$count" == "1" ]] || fail "npx protocol count is $count"
-cmp -s "$pre_npx/.gitignore.before" "$pre_npx/.gitignore" || fail "npx modified the existing .gitignore"
-grep -q 'CLAUDE.local.md' /tmp/npx-gi.txt || fail "npx did not print gitignore suggestions"
+assert_gitignore_kept "$pre_npx/.gitignore.before" "$pre_npx/.gitignore"
+grep -q 'node_modules/' /tmp/npx-gi.txt || fail "npx did not print gitignore suggestions"
 [[ -f "$pre_npx/.gitignore.continuity" ]] || fail "npx did not write .gitignore.continuity"
-grep -q 'CLAUDE.local.md' "$pre_npx/.gitignore.continuity" || fail "npx suggestion file missing a pattern"
+grep -q 'node_modules/' "$pre_npx/.gitignore.continuity" || fail "npx suggestion file missing a pattern"
 npx_install "$tgz" "$pre_npx" >/dev/null
 count="$(grep -c "$marker" "$pre_npx/AGENTS.md")"
 [[ "$count" == "1" ]] || fail "second npx install appended the protocol again ($count)"
@@ -904,14 +933,17 @@ cmp -s /tmp/gi-before.txt "$gi/.gitignore" || fail "dry-run modified .gitignore"
 [[ ! -e "$gi/.gitignore.continuity" ]] || fail "dry-run wrote .gitignore.continuity"
 grep -q "would write .gitignore.continuity" /tmp/gi-dry.txt || fail "dry-run did not mention the suggestion file"
 bash "$ROOT/install.sh" --target "$gi" > /tmp/gi-install.txt
-cmp -s /tmp/gi-before.txt "$gi/.gitignore" || fail "install modified .gitignore"
+assert_gitignore_kept /tmp/gi-before.txt "$gi/.gitignore"
+cp "$gi/.gitignore" /tmp/gi-after.txt
+bash "$ROOT/install.sh" --target "$gi" >/dev/null
+cmp -s /tmp/gi-after.txt "$gi/.gitignore" || fail "a second install changed .gitignore again"
 [[ -f "$gi/.gitignore.continuity" ]] || fail "suggestion file missing"
-grep -q "CLAUDE.local.md" "$gi/.gitignore.continuity" || fail "suggestion missing pattern"
+grep -q "node_modules/" "$gi/.gitignore.continuity" || fail "suggestion missing pattern"
 patched="$(mktemp -d)"
 printf 'local-only\n' > "$patched/.gitignore"
 bash "$ROOT/install.sh" --target "$patched" --patch-gitignore >/tmp/gi-patch.txt
 grep -q "local-only" "$patched/.gitignore" || fail "patch dropped the original line"
-grep -q "CLAUDE.local.md" "$patched/.gitignore" || fail "patch did not append"
+grep -q "CRUSH.local.md" "$patched/.gitignore" || fail "patch did not append"
 [[ ! -e "$patched/.gitignore.continuity" ]] || fail "patch also wrote a suggestion file"
 pass "gitignore left intact unless patched"
 
@@ -960,8 +992,8 @@ node_gi="$(mktemp -d)"
 printf 'keep-local\n' > "$node_gi/.gitignore"
 cp "$node_gi/.gitignore" /tmp/node-gi-before.txt
 AGENT_HANDOFF_KIT_NO_BASH=1 node "$ROOT/bin/cli.js" --target "$node_gi" >/tmp/node-gi.txt
-cmp -s /tmp/node-gi-before.txt "$node_gi/.gitignore" || fail "node fallback modified .gitignore"
-grep -q "CLAUDE.local.md" "$node_gi/.gitignore.continuity" || fail "node fallback did not write suggestions"
+assert_gitignore_kept /tmp/node-gi-before.txt "$node_gi/.gitignore"
+grep -q "node_modules/" "$node_gi/.gitignore.continuity" || fail "node fallback did not write suggestions"
 node_chain="$(mktemp -d)"
 git -C "$node_chain" init -q
 git -C "$node_chain" config user.email "test@example.com"
@@ -978,6 +1010,30 @@ grep -q "left unchanged" /tmp/node-chain.txt || fail "node chain missing warning
 grep -q "config core.hooksPath .githooks" "$node_chain/docs/continuity/STATUS.md" || fail "node seed did not record hooks"
 [[ "$(git -C "$node_chain" config --get core.hooksPath)" == ".husky" ]] || fail "node chain changed hooksPath"
 pass "node fallback gitignore and chain"
+
+echo
+echo "=== ahk commands ==="
+node --test "$ROOT"/test/*.test.js || fail "node --test test/*.test.js failed"
+tool_dir="$(mktemp -d)"
+bash "$ROOT/install.sh" --target "$tool_dir" --tool cursor >/dev/null
+[[ -f "$tool_dir/.cursor/hooks.json" ]] || fail "--tool cursor did not install .cursor/hooks.json"
+[[ ! -e "$tool_dir/.claude" && ! -e "$tool_dir/CLAUDE.md" ]] || fail "--tool cursor installed Claude files"
+[[ -f "$tool_dir/AGENTS.md" && -f "$tool_dir/.agents/skills/continue/SKILL.md" ]] || fail "--tool cursor dropped shared files"
+bash "$tool_dir/scripts/check-continuity.sh" >/dev/null || fail "check failed for a cursor-only install"
+set +e
+bash "$ROOT/install.sh" --target "$(mktemp -d)" --tool vim >/dev/null 2>&1
+tool_code=$?
+set -e
+[[ "$tool_code" -eq 2 ]] || fail "unknown --tool exited $tool_code, expected 2"
+pack_dir="$(dirname "$tgz")"
+pack_base="$(basename "$tgz")"
+ahk_dir="$(mktemp -d)"
+(cd "$pack_dir" && npx --yes "./$pack_base" setup "$ahk_dir" --tool codex) | tee /tmp/ahk-setup.txt
+grep -q 'Next: in the agent chat, type /continue' /tmp/ahk-setup.txt || fail "npx setup did not end with the next step"
+[[ -f "$ahk_dir/templates/codex-hooks.json" && ! -e "$ahk_dir/.cursor" ]] || fail "npx setup --tool codex installed the wrong files"
+(cd "$pack_dir" && npx --yes -p "./$pack_base" ahk check "$ahk_dir") | grep -q 'continuity check ok' || fail "ahk check failed after npx setup"
+(cd "$pack_dir" && npx --yes -p "./$pack_base" ahk --help) | grep -q '^ahk setup ' || fail "the ahk bin did not print help"
+pass "ahk commands"
 
 echo
 echo "=== flutter repo via npm pack ==="
@@ -1004,8 +1060,12 @@ git -C "$flutter" config user.email "test@example.com"
 git -C "$flutter" config user.name "Continuity Test"
 git -C "$flutter" config core.hooksPath .husky
 hash_tree "$flutter" /tmp/flutter-before.txt
+# .gitignore is expected to gain the local-state block; it is checked on its own below.
+awk -F '\t' '$1 != ".gitignore"' /tmp/flutter-before.txt > /tmp/flutter-before-files.txt
+cp "$flutter/.gitignore" /tmp/flutter-gitignore-before.txt
 npx_install "$tgz" "$flutter" > /tmp/flutter-install.txt
-assert_same_files /tmp/flutter-before.txt "$flutter"
+assert_same_files /tmp/flutter-before-files.txt "$flutter"
+assert_gitignore_kept /tmp/flutter-gitignore-before.txt "$flutter/.gitignore"
 grep -q '^- build: flutter build apk$' "$flutter/docs/continuity/STATUS.md" || fail "flutter build apk was not seeded"
 grep -q '^- test: flutter test$' "$flutter/docs/continuity/STATUS.md" || fail "flutter test was not seeded"
 grep -q '^- lint: flutter analyze$' "$flutter/docs/continuity/STATUS.md" || fail "flutter analyze was not seeded"
@@ -1025,8 +1085,8 @@ fi
 [[ ! -e "$flutter/.github/workflows/release.yml" ]] || fail "release.yml was installed"
 [[ ! -e "$flutter/scripts/test-install.sh" ]] || fail "test-install.sh was installed"
 [[ -f "$flutter/.gitignore.continuity" ]] || fail "flutter suggestion file missing"
-if grep -q 'CLAUDE.local.md' "$flutter/.gitignore"; then
-  fail "flutter .gitignore was patched"
+if grep -q 'CRUSH.local.md' "$flutter/.gitignore"; then
+  fail "flutter .gitignore got the extras without --patch-gitignore"
 fi
 flutter_files=()
 while IFS= read -r path; do

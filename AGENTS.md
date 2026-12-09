@@ -127,10 +127,12 @@ Roles live once in `.agents/agents/` (planner, implementer, tester, reviewer, de
 Primary install, without cloning:
 
 ```bash
-npx --yes @orolab/agent-handoff-kit@latest --target <dir> [--idea "text"] [--force]
+npx --yes @orolab/agent-handoff-kit@latest setup [dir] [--tool claude,cursor,codex] [--idea "text"] [--force]
 ```
 
-From GitHub instead: `npx --yes github:orolab-studio/agent-handoff-kit --target <dir>`. That form needs git to be able to clone the repository. If git cannot read it, git exits 128 and the only text you see may be npm's upgrade notice.
+`setup` asks which tools to install for (or take `--tool`), prints a short summary, checks your tools, and ends with `Next: in the agent chat, type /continue`. `ahk check` and `ahk status` run inside a project later. The old form `agent-handoff-kit --target <dir>` still works and means `setup`.
+
+From GitHub instead: `npx --yes github:orolab-studio/agent-handoff-kit setup [dir]`. That form needs git to be able to clone the repository. If git cannot read it, git exits 128 and the only text you see may be npm's upgrade notice.
 
 Check access:
 
@@ -142,12 +144,12 @@ If that fails, install without asking `npx` to clone:
 
 ```bash
 gh repo clone orolab-studio/agent-handoff-kit
-bash install.sh --target <dir>
+bash install.sh --target <dir> [--tool cursor]
 ```
 
-Or take `orolab-agent-handoff-kit-<version>.tgz` from a GitHub release (or `npm pack` it) and on the other machine run `npx --yes ./orolab-agent-handoff-kit-<version>.tgz --target <dir>`. `bash install.sh` from a checkout does the same install.
+Or take `orolab-agent-handoff-kit-<version>.tgz` from a GitHub release (or `npm pack` it) and on the other machine run `npx --yes ./orolab-agent-handoff-kit-<version>.tgz setup <dir>`. `bash install.sh` from a checkout does the same install.
 
-The installer does not overwrite an existing file. An existing `AGENTS.md` keeps its text and gains the protocol once. That append is the only edit of a file that already exists. An existing `.gitignore` is not modified unless you pass `--patch-gitignore`; suggested lines are printed and written to `.gitignore.continuity`. `core.hooksPath` is set to `.githooks` only when it is empty. If it is already set, the installer prints `git -C <target> config core.hooksPath .githooks` and records that warning in the seeded STATUS and HANDOFF. `--chain-hooks` adds missing wrapper hooks in the existing hooks directory and does not replace hook files. Details are in `README.md`.
+The installer does not overwrite an existing file. An existing `AGENTS.md` keeps its text and gains the protocol once. An existing `.gitignore` keeps its lines and gains the missing local-state lines (`CLAUDE.local.md`, `.env`, `.local/`, ...) once, under one header. Other suggested lines are appended only with `--patch-gitignore`; otherwise they are printed and written to `.gitignore.continuity`. Setup removes the unedited kit files of tools you did not pick (edited ones are kept and listed); `--no-prune` skips that. `core.hooksPath` is set to `.githooks` only when it is empty. If it is already set, the installer prints `git -C <target> config core.hooksPath .githooks` and records that warning in the seeded STATUS and HANDOFF. `--chain-hooks` adds missing wrapper hooks in the existing hooks directory and does not replace hook files. Details are in `README.md`.
 
 ## Working in the kit repository itself
 

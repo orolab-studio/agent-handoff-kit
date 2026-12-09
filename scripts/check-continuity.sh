@@ -42,12 +42,21 @@ else
   POINTER="$(sed -n '1p' templates/adapter-pointer.md)"
 fi
 
-POINTERS=(
-  CLAUDE.md
-  .cursor/rules/continuity.mdc
-)
+# A target installed with --tool keeps only the adapters it chose, so an adapter
+# is checked when any of its files is present. The kit checkout has all of them.
+has_claude=0
+has_cursor=0
+has_codex=0
+# CLAUDE.md alone can be the project's own file, so .claude/ marks the adapter.
+if [[ -e .claude || -L .claude ]]; then has_claude=1; fi
+if [[ -e .cursor || -L .cursor ]]; then has_cursor=1; fi
+if [[ -e templates/codex-hooks.json ]]; then has_codex=1; fi
 
-for file in "${POINTERS[@]}"; do
+POINTERS=()
+if [[ "$has_claude" -eq 1 ]]; then POINTERS+=(CLAUDE.md); fi
+if [[ "$has_cursor" -eq 1 ]]; then POINTERS+=(.cursor/rules/continuity.mdc); fi
+
+for file in ${POINTERS[@]+"${POINTERS[@]}"}; do
   if [[ ! -f "$file" ]]; then
     err "missing pointer $file"
     continue
@@ -57,7 +66,7 @@ for file in "${POINTERS[@]}"; do
   fi
 done
 
-if [[ -f CLAUDE.md ]] && ! grep -F -q '@AGENTS.md' CLAUDE.md; then
+if [[ "$has_claude" -eq 1 && -f CLAUDE.md ]] && ! grep -F -q '@AGENTS.md' CLAUDE.md; then
   err "CLAUDE.md does not import @AGENTS.md"
 fi
 
@@ -110,11 +119,13 @@ do
   fi
 done
 
-check_link .claude/skills/continue ../../.agents/skills/continue
-check_link .claude/skills/handoff ../../.agents/skills/handoff
-check_link .claude/skills/plan ../../.agents/skills/plan
-check_link .claude/skills/bootstrap ../../.agents/skills/bootstrap
-check_link .claude/skills/roles ../../.agents/skills/roles
+if [[ "$has_claude" -eq 1 ]]; then
+  check_link .claude/skills/continue ../../.agents/skills/continue
+  check_link .claude/skills/handoff ../../.agents/skills/handoff
+  check_link .claude/skills/plan ../../.agents/skills/plan
+  check_link .claude/skills/bootstrap ../../.agents/skills/bootstrap
+  check_link .claude/skills/roles ../../.agents/skills/roles
+fi
 
 for skill in continue handoff plan bootstrap roles; do
   if [[ ! -f ".agents/skills/$skill/SKILL.md" ]]; then
@@ -165,9 +176,9 @@ PY
   fi
 }
 
-parse_json .claude/settings.json
-parse_json .cursor/hooks.json
-parse_json templates/codex-hooks.json
+if [[ "$has_claude" -eq 1 ]]; then parse_json .claude/settings.json; fi
+if [[ "$has_cursor" -eq 1 ]]; then parse_json .cursor/hooks.json; fi
+if [[ "$has_codex" -eq 1 ]]; then parse_json templates/codex-hooks.json; fi
 
 if [[ -f .claude/settings.json ]] && ! grep -F -q '.agents/hooks/' .claude/settings.json; then
   err ".claude/settings.json does not call .agents/hooks"
@@ -186,8 +197,8 @@ for role in planner implementer tester reviewer debugger handoff; do
   if [[ ! -f ".agents/agents/$role.md" ]]; then
     err "missing .agents/agents/$role.md"
   fi
-  check_link ".claude/agents/$role.md" "../../.agents/agents/$role.md"
-  check_link ".cursor/agents/$role.md" "../../.agents/agents/$role.md"
+  if [[ "$has_claude" -eq 1 ]]; then check_link ".claude/agents/$role.md" "../../.agents/agents/$role.md"; fi
+  if [[ "$has_cursor" -eq 1 ]]; then check_link ".cursor/agents/$role.md" "../../.agents/agents/$role.md"; fi
 done
 
 if [[ ! -f templates/symlinks.txt ]]; then
@@ -195,6 +206,10 @@ if [[ ! -f templates/symlinks.txt ]]; then
 else
   while read -r path target || [[ -n "${path:-}" ]]; do
     [[ -z "${path:-}" || "${path:0:1}" == "#" ]] && continue
+    case "$path" in
+      .claude/*) [[ "$has_claude" -eq 1 ]] || continue ;;
+      .cursor/*) [[ "$has_cursor" -eq 1 ]] || continue ;;
+    esac
     check_link "$path" "$target"
     if [[ -f templates/install-files.txt ]] && ! grep -F -x -q "$path" templates/install-files.txt; then
       err "$path is missing from templates/install-files.txt"
@@ -229,7 +244,7 @@ while IFS= read -r link; do
   if [[ ! -f templates/symlinks.txt ]] || ! grep -F -x -q -- "$link $(readlink "$link")" templates/symlinks.txt; then
     err "symlink $link is not listed in templates/symlinks.txt"
   fi
-done < <(find .claude .cursor -type l | sort)
+done < <(find .claude .cursor -type l 2>/dev/null | sort)
 
 for file in \
   docs/continuity/VISION.md \

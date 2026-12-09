@@ -1,0 +1,7 @@
+# Which tool an installed file belongs to. Files not listed here are shared and
+# always installed. A path that ends in / matches everything under it.
+# tool path
+claude CLAUDE.md
+claude .claude/
+cursor .cursor/
+codex templates/codex-hooks.json

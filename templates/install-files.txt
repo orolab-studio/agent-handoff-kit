@@ -63,8 +63,10 @@ scripts/secret-scan.sh
 templates/adapter-pointer.md
 templates/codex-hooks.json
 templates/symlinks.txt
+templates/tools.txt
 templates/install-files.txt
 templates/gitignore.txt
+templates/gitignore-local.txt
 .markdownlint.yaml
 docs/continuity/README.md
 docs/SOURCES.md

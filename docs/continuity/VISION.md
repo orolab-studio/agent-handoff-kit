@@ -32,10 +32,10 @@ Drop the kit into a new or existing repo. The next agent, whichever tool it is, 
 ## Constraints
 
 - `AGENTS.md` is the only copy of the protocol.
-- Install does not overwrite an existing file. An existing `AGENTS.md` keeps its text and receives the protocol once, at the bottom. An existing `.gitignore` is left untouched unless `--patch-gitignore` is set.
+- Install does not overwrite an existing file. An existing `AGENTS.md` keeps its text and receives the protocol once, at the bottom. An existing `.gitignore` keeps its lines and gains only the missing local-state lines; other suggestions need `--patch-gitignore`. Setup removes only unedited kit files of unselected tools.
 - Shipped adapters are Claude Code (`CLAUDE.md` plus `.claude/skills` symlinks), Cursor (`.cursor/rules`), and Codex (root `AGENTS.md` only). Other tools that already read `AGENTS.md` get no extra file.
 - Lint and format skip tools the project does not have. Git hooks and agent hooks call shared scripts and do not add a tool folder beyond `.claude`, `.cursor`, `.agents`, and `.github`.
-- The primary install command is `npx github:orolab-studio/agent-handoff-kit`. It needs git access to this repository. If that clone fails, the fallbacks are in `README.md`: `git ls-remote`, `gh repo clone` plus `bash install.sh`, or `npx --yes ./agent-handoff-kit-<version>.tgz`. There is no build step. npm publish stays manual.
+- The primary install command is `npx --yes @orolab/agent-handoff-kit@latest setup` (short bin: `ahk`). The command shape mirrors specs-driven-kit: `setup`, `check`, `status`, `doctor`, a tool prompt, a summary line, and a `Next:` line. The old flag form (`--target DIR`) still means `setup`. If a GitHub clone fails (`npx github:...` exits 128), the fallbacks are in `README.md`: `git ls-remote`, `gh repo clone` plus `bash install.sh`, or `npx --yes ./orolab-agent-handoff-kit-<version>.tgz setup <dir>`. There is no build step. Releases are automatic from `main` (`RELEASING.md`).
 
 ## Open questions
 
