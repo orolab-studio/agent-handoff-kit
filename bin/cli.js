@@ -44,7 +44,7 @@ or to chain hooks.
 
 Without cloning, from the npm registry:
 
-  npx --yes @orolab/agent-handoff-kit --target <dir> [--idea "text"] [--force]
+  npx --yes @orolab/agent-handoff-kit@latest --target <dir> [--idea "text"] [--force]
 
 From GitHub instead:
 

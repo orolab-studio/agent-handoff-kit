@@ -22,6 +22,6 @@ Use a relative path. `npx` treats an absolute `.tgz` path as a program to execut
 
 Other install paths:
 
-- `npx --yes @orolab/agent-handoff-kit --target <dir>` from npm.
+- `npx --yes @orolab/agent-handoff-kit@latest --target <dir>` from npm.
 - `npx --yes github:orolab-studio/agent-handoff-kit --target <dir>` needs git access to this repository.
 - `gh repo clone orolab-studio/agent-handoff-kit` then `bash install.sh --target <dir>`.
