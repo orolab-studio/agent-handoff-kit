@@ -135,6 +135,7 @@ for hook in \
   .agents/hooks/stop-handoff.sh \
   scripts/lint.sh \
   scripts/format.sh \
+  scripts/test.sh \
   scripts/secret-scan.sh
 do
   if [[ ! -f "$hook" ]]; then
@@ -203,6 +204,21 @@ fi
 
 if [[ ! -f templates/install-files.txt ]]; then
   err "missing templates/install-files.txt"
+else
+  manifest_entries="$(grep -E -v '^[[:space:]]*(#|$)' templates/install-files.txt || true)"
+  if printf '%s\n' "$manifest_entries" | grep -F -x -q 'scripts/test-install.sh'; then
+    err "scripts/test-install.sh must not be installed into target repos"
+  fi
+  if printf '%s\n' "$manifest_entries" | grep -F -q 'kit-selftest.yml'; then
+    err "kit-selftest.yml must not be installed into target repos"
+  fi
+  if printf '%s\n' "$manifest_entries" | grep -F -q 'release.yml'; then
+    err "release.yml must not be installed into target repos"
+  fi
+fi
+
+if [[ -f .github/workflows/continuity.yml ]] && grep -F -q 'test-install.sh' .github/workflows/continuity.yml; then
+  err ".github/workflows/continuity.yml must not run scripts/test-install.sh"
 fi
 
 while IFS= read -r link; do

@@ -10,21 +10,33 @@ IDEA=""
 DRY=0
 RESEED=0
 FORCE=0
+PATCH_GITIGNORE=0
+CHAIN=0
+HOOKS_NOTE=""
 
 usage() {
   cat <<'EOF'
-usage: install.sh [--target DIR] [--idea TEXT] [--reseed] [--force] [--dry-run]
+usage: install.sh [--target DIR] [--idea TEXT] [--reseed] [--force]
+                  [--patch-gitignore] [--chain-hooks] [--dry-run]
 
-  --target DIR   Project to install into. Default: current directory.
-  --idea TEXT    Raw product idea. Seeds a bootstrap task instead of a README scan.
-  --reseed       Replace docs/continuity state files. Kit files are still kept
-                 unless you also pass --force.
-  --force        Replace kit files that already exist. Never replaces AGENTS.md;
-                 an existing AGENTS.md gets the protocol appended once.
-  --dry-run      Print actions without writing.
+  --target DIR        Project to install into. Default: current directory.
+  --idea TEXT         Raw product idea. Seeds a bootstrap task instead of a README scan.
+  --reseed            Replace docs/continuity state files. Kit files are still kept
+                      unless you also pass --force.
+  --force             Replace kit files that already exist. Never replaces AGENTS.md;
+                      an existing AGENTS.md gets the protocol appended once.
+  --patch-gitignore   Append kit patterns to an existing .gitignore. Without this
+                      flag an existing .gitignore is not modified.
+  --chain-hooks       When core.hooksPath already points at a directory, write
+                      missing wrapper hooks there that call .githooks/*. Never
+                      overwrites an existing hook file.
+  --dry-run           Print actions without writing.
 
-Existing files are skipped. An existing AGENTS.md keeps its original text and
-gains the protocol at the bottom if the protocol sentinel is missing.
+Existing files are skipped. The one intentional edit of an existing file is
+AGENTS.md: its original text stays, and the protocol is appended once when the
+sentinel is missing. An existing .gitignore is left untouched unless
+--patch-gitignore is set. core.hooksPath is set to .githooks only when that
+setting is empty.
 EOF
 }
 
@@ -40,6 +52,8 @@ while [[ $# -gt 0 ]]; do
       ;;
     --reseed) RESEED=1; shift ;;
     --force) FORCE=1; shift ;;
+    --patch-gitignore) PATCH_GITIGNORE=1; shift ;;
+    --chain-hooks) CHAIN=1; shift ;;
     --dry-run) DRY=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *)
@@ -237,11 +251,13 @@ copy_item() {
   fi
 }
 
+# Patterns live in templates/gitignore.txt because npm pack renames a packed
+# .gitignore to .npmignore. Creating .gitignore is fine. Appending to one that
+# already exists is not, unless --patch-gitignore is set.
 merge_gitignore() {
   local dest="$TARGET/.gitignore"
-  # npm install renames a packed .gitignore to .npmignore, so the patterns
-  # live in a normal file that survives npx.
   local src="$KIT/templates/gitignore.txt"
+  local suggestion="$TARGET/.gitignore.continuity"
   if [[ ! -f "$src" ]]; then
     echo "error: kit is missing templates/gitignore.txt" >&2
     exit 1
@@ -255,27 +271,101 @@ merge_gitignore() {
     fi
     return
   fi
-  local added=0
+  local -a missing=()
   local line
   while IFS= read -r line || [[ -n "$line" ]]; do
     [[ -z "$line" || "$line" == \#* ]] && continue
-    if grep -F -x -q "$line" "$dest"; then
+    if grep -F -x -q -- "$line" "$dest"; then
+      continue
+    fi
+    missing+=("$line")
+  done < "$src"
+  if [[ "${#missing[@]}" -eq 0 ]]; then
+    echo "skip .gitignore (patterns already present)"
+    return
+  fi
+  if [[ "$PATCH_GITIGNORE" -eq 1 ]]; then
+    if [[ "$DRY" -eq 1 ]]; then
+      local pattern
+      for pattern in "${missing[@]}"; do
+        echo "would add gitignore pattern $pattern"
+      done
+      return
+    fi
+    printf '\n# continuity kit\n' >> "$dest"
+    local pattern
+    for pattern in "${missing[@]}"; do
+      printf '%s\n' "$pattern" >> "$dest"
+      echo "gitignore add $pattern"
+    done
+    return
+  fi
+  echo "skip .gitignore (exists; not modified). Suggested lines:"
+  local pattern
+  for pattern in "${missing[@]}"; do
+    echo "  $pattern"
+  done
+  echo "Re-run with --patch-gitignore to append them."
+  if [[ -e "$suggestion" || -L "$suggestion" ]]; then
+    echo "skip .gitignore.continuity (exists)"
+    return
+  fi
+  if [[ "$DRY" -eq 1 ]]; then
+    echo "would write .gitignore.continuity"
+    return
+  fi
+  {
+    echo "# Suggested .gitignore lines from the continuity kit."
+    echo "# The existing .gitignore was not modified."
+    echo "# Append these yourself, or re-run the installer with --patch-gitignore."
+    echo
+    for pattern in "${missing[@]}"; do
+      printf '%s\n' "$pattern"
+    done
+  } > "$suggestion"
+  echo "write .gitignore.continuity"
+}
+
+chain_hooks() {
+  local current="$1"
+  local hook_dir
+  if [[ "$current" == /* ]]; then
+    hook_dir="$current"
+  else
+    hook_dir="$TARGET/$current"
+  fi
+  if [[ ! -d "$hook_dir" ]]; then
+    echo "warning: --chain-hooks: hooks directory ${hook_dir} does not exist; no wrapper was written"
+    HOOKS_NOTE="${HOOKS_NOTE} The hooks directory does not exist, so --chain-hooks wrote nothing."
+    return
+  fi
+  local hook dest chained=""
+  for hook in pre-commit commit-msg pre-push; do
+    dest="$hook_dir/$hook"
+    if [[ -e "$dest" || -L "$dest" ]]; then
+      echo "skip chain $hook (exists)"
       continue
     fi
     if [[ "$DRY" -eq 1 ]]; then
-      echo "would add gitignore pattern $line"
-      added=1
+      echo "would chain $hook -> .githooks/$hook"
+      chained="${chained:+$chained, }$hook"
       continue
     fi
-    if [[ "$added" -eq 0 ]]; then
-      printf '\n# continuity kit\n' >> "$dest"
-    fi
-    printf '%s\n' "$line" >> "$dest"
-    echo "gitignore add $line"
-    added=1
-  done < "$src"
-  if [[ "$added" -eq 0 ]]; then
-    echo "skip .gitignore (patterns already present)"
+    sed "s/__HOOK__/${hook}/g" <<'EOF' > "$dest"
+#!/usr/bin/env bash
+# Continuity kit chain wrapper. Calls the versioned hook.
+set -euo pipefail
+root="$(git rev-parse --show-toplevel)"
+exec bash "$root/.githooks/__HOOK__" "$@"
+EOF
+    chmod +x "$dest"
+    echo "chain $hook -> .githooks/$hook"
+    chained="${chained:+$chained, }$hook"
+  done
+  if [[ -n "$chained" ]]; then
+    HOOKS_NOTE="${HOOKS_NOTE} Wrapper hooks were added for: ${chained}. Those call .githooks. Hook files that already existed were left unchanged and do not call .githooks."
+  else
+    HOOKS_NOTE="${HOOKS_NOTE} --chain-hooks found no missing hook files to wrap, so .githooks will not run until core.hooksPath is .githooks."
   fi
 }
 
@@ -284,22 +374,39 @@ enable_hooks() {
     echo "skip core.hooksPath (not a git repository)"
     return
   fi
-  local current
+  local current quoted
   current="$(git -C "$TARGET" config --get core.hooksPath || true)"
+  quoted="$(printf '%q' "$TARGET")"
   if [[ -z "$current" ]]; then
     if [[ "$DRY" -eq 1 ]]; then
       echo "would set core.hooksPath .githooks"
-      return
+    else
+      git -C "$TARGET" config core.hooksPath .githooks
+      echo "set core.hooksPath .githooks"
     fi
-    git -C "$TARGET" config core.hooksPath .githooks
-    echo "set core.hooksPath .githooks"
+    if [[ "$CHAIN" -eq 1 ]]; then
+      echo "skip --chain-hooks (core.hooksPath is .githooks)"
+    fi
     return
   fi
   if [[ "$current" == ".githooks" ]]; then
     echo "skip core.hooksPath (already .githooks)"
+    if [[ "$CHAIN" -eq 1 ]]; then
+      echo "skip --chain-hooks (core.hooksPath is .githooks)"
+    fi
     return
   fi
-  echo "warning: core.hooksPath is $current; left unchanged"
+  echo "warning: core.hooksPath is '${current}'; left unchanged. Hooks in .githooks will not run."
+  echo "  Enable them with:"
+  printf '    git -C %s config core.hooksPath .githooks\n' "$quoted"
+  echo "  Or chain them without overwriting existing hook files:"
+  printf '    bash install.sh --target %s --chain-hooks\n' "$quoted"
+  if [[ "$CHAIN" -eq 1 ]]; then
+    HOOKS_NOTE="core.hooksPath is '${current}' and was left unchanged. Enable: git -C ${quoted} config core.hooksPath .githooks."
+    chain_hooks "$current"
+  else
+    HOOKS_NOTE="core.hooksPath is '${current}' and was left unchanged, so .githooks will not run. Enable: git -C ${quoted} config core.hooksPath .githooks. Chain without overwriting hook files: bash install.sh --target ${quoted} --chain-hooks."
+  fi
 }
 
 echo "kit: $KIT"
@@ -329,6 +436,9 @@ else
     seed_args=(--target "$TARGET" --scan "$SCAN_JSON")
     if [[ -n "$IDEA" ]]; then
       seed_args+=(--idea "$IDEA")
+    fi
+    if [[ -n "$HOOKS_NOTE" ]]; then
+      seed_args+=(--hooks-note "$HOOKS_NOTE")
     fi
     if [[ "$RESEED" -eq 1 ]]; then
       seed_args+=(--reseed)

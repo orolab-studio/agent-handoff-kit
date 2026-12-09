@@ -21,7 +21,8 @@
     "bin",
     "docs",
     "scripts",
-    "templates"
+    "templates",
+    "PUBLISHING.md"
   ],
   "engines": {
     "node": ">=18"

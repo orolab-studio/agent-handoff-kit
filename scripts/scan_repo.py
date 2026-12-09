@@ -22,6 +22,7 @@ SKIP_DIRS = {
     "target",
     ".next",
     "coverage",
+    ".dart_tool",
 }
 
 
@@ -123,6 +124,100 @@ def go_commands(root: Path) -> dict | None:
     return {"build": "go build ./...", "test": "go test ./...", "lint": "none", "note": "go.mod"}
 
 
+def _manifest_text(path: Path) -> str:
+    return read_text(path).replace("\r\n", "\n").replace("\r", "\n")
+
+
+def is_flutter_pubspec(text: str) -> bool:
+    """True when pubspec.yaml depends on the Flutter SDK.
+
+    A pure Dart package can mention "flutter" in its name. The Flutter SDK
+    dependency is a `sdk: flutter` value, which is what `flutter` projects use
+    under `dependencies:` / `dev_dependencies:`.
+    """
+    return re.search(r"(?m)^[ \t]*sdk:[ \t]*flutter[ \t]*(?:#.*)?$", text) is not None
+
+
+def dart_commands(root: Path) -> dict | None:
+    path = root / "pubspec.yaml"
+    if not path.is_file():
+        return None
+    text = _manifest_text(path)
+    if is_flutter_pubspec(text):
+        return {
+            "build": "flutter build",
+            "test": "flutter test",
+            "lint": "flutter analyze",
+            "format": "dart format",
+            "note": "pubspec.yaml (Flutter); format: dart format",
+        }
+    return {
+        "build": "none",
+        "test": "dart test",
+        "lint": "dart analyze",
+        "format": "dart format",
+        "note": "pubspec.yaml (Dart); format: dart format",
+    }
+
+
+def ruby_commands(root: Path) -> dict | None:
+    path = root / "Gemfile"
+    if not path.is_file():
+        return None
+    text = _manifest_text(path)
+    if "rspec" in text or (root / "spec").is_dir():
+        test = "bundle exec rspec"
+    elif (root / "Rakefile").is_file() or (root / "rakefile").is_file():
+        test = "bundle exec rake test"
+    else:
+        test = "none"
+    lint = "bundle exec rubocop" if "rubocop" in text else "none"
+    return {"build": "none", "test": test, "lint": lint, "note": "Gemfile"}
+
+
+def jvm_commands(root: Path) -> dict | None:
+    gradle = None
+    for name in ("build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"):
+        if (root / name).is_file():
+            gradle = name
+            break
+    pom = (root / "pom.xml").is_file()
+    if gradle:
+        tool = "./gradlew" if (root / "gradlew").is_file() else "gradle"
+        note = gradle
+        if pom:
+            note = f"{gradle} (pom.xml also present)"
+        return {"build": f"{tool} build", "test": f"{tool} test", "lint": "none", "note": note}
+    if pom:
+        return {
+            "build": "mvn -q -DskipTests package",
+            "test": "mvn -q test",
+            "lint": "none",
+            "note": "pom.xml",
+        }
+    return None
+
+
+def dotnet_commands(root: Path) -> dict | None:
+    if not root.is_dir():
+        return None
+    found = [
+        path.name
+        for path in sorted(root.iterdir())
+        if path.is_file() and path.suffix.lower() in {".csproj", ".fsproj", ".vbproj", ".sln"}
+    ]
+    if not found and not (root / "global.json").is_file():
+        return None
+    note = found[0] if found else "global.json"
+    return {"build": "dotnet build", "test": "dotnet test", "lint": "none", "note": note}
+
+
+def swift_commands(root: Path) -> dict | None:
+    if not (root / "Package.swift").is_file():
+        return None
+    return {"build": "swift build", "test": "swift test", "lint": "none", "note": "Package.swift"}
+
+
 def composer_commands(root: Path) -> dict | None:
     path = root / "composer.json"
     if not path.is_file():
@@ -185,12 +280,19 @@ def main(argv: list[str]) -> int:
     root = Path(argv[1]).resolve()
     found = None
     notes = []
+    # Root manifests only. The first match supplies build/test/lint.
+    # Later matches are recorded in also_detected.
     for detector in (
         package_commands,
         python_commands,
         cargo_commands,
         go_commands,
         composer_commands,
+        dart_commands,
+        ruby_commands,
+        jvm_commands,
+        dotnet_commands,
+        swift_commands,
         makefile_commands,
     ):
         result = detector(root)
@@ -202,13 +304,16 @@ def main(argv: list[str]) -> int:
             notes.append(result.get("note", detector.__name__))
     if found is None:
         found = {"build": "none", "test": "none", "lint": "none", "note": "no build manifest found"}
+    commands = {
+        "build": found["build"],
+        "test": found["test"],
+        "lint": found["lint"],
+    }
+    if found.get("format"):
+        commands["format"] = found["format"]
     payload = {
         "readme": readme_bits(root),
-        "commands": {
-            "build": found["build"],
-            "test": found["test"],
-            "lint": found["lint"],
-        },
+        "commands": commands,
         "command_note": found.get("note", ""),
         "also_detected": notes,
         "languages": languages(root),

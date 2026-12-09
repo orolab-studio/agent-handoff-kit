@@ -1,5 +1,11 @@
 # Paths the installer copies. One relative path per line.
 # Blank lines and # comments are ignored.
+#
+# Not installed into target repos (kit maintenance only):
+#   .github/workflows/kit-selftest.yml
+#   .github/workflows/release.yml
+#   scripts/test-install.sh
+#   PUBLISHING.md
 AGENTS.md
 CLAUDE.md
 .github/workflows/continuity.yml
@@ -47,10 +53,10 @@ scripts/select_next.py
 scripts/scan_repo.py
 scripts/seed_state.py
 scripts/install.sh
-scripts/test-install.sh
 scripts/quality.sh
 scripts/lint.sh
 scripts/format.sh
+scripts/test.sh
 scripts/secret-scan.sh
 templates/adapter-pointer.md
 templates/codex-hooks.json

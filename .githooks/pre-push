@@ -22,5 +22,15 @@ if [[ -z "$cmd" || "$cmd" == "none" || "$cmd" == "unknown" ]]; then
   exit 0
 fi
 
+tool="${cmd%% *}"
+case "$tool" in
+  flutter|dart)
+    if ! command -v "$tool" >/dev/null 2>&1; then
+      echo "pre-push: skip ($tool is not installed); command was: $cmd"
+      exit 0
+    fi
+    ;;
+esac
+
 echo "pre-push: $cmd"
 bash -lc "$cmd"

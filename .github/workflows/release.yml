@@ -1,0 +1,40 @@
+# Kit repository only. install.sh does not copy this file into target repos.
+# Attaches an npm pack tarball to the GitHub release for a v* tag so a machine
+# that cannot git-clone this private repository can still install from the asset.
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require Node.js 18 or newer
+        run: node -e 'const major = Number(process.versions.node.split(".")[0]); if (!(major >= 18)) { console.error(process.version); process.exit(1); }'
+      - name: Pack the installer tarball
+        run: npm pack --ignore-scripts
+      - name: Attach the tarball to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          tarballs=(agent-handoff-kit-*.tgz)
+          if [[ "${#tarballs[@]}" -ne 1 ]]; then
+            echo "expected one tarball, found ${#tarballs[@]}" >&2
+            exit 1
+          fi
+          tgz="${tarballs[0]}"
+          notes="No-git install: download ${tgz} and run npx --yes ./${tgz} --target <dir>. See README.md."
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$tgz" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$tgz" --title "$GITHUB_REF_NAME" --notes "$notes"
+          fi
