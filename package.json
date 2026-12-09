@@ -1,6 +1,6 @@
 {
   "name": "@orolab/agent-handoff-kit",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Install the continuity kit: shared agent protocol and project state so the next coding agent can continue the work.",
   "bin": {
     "agent-handoff-kit": "bin/cli.js",
