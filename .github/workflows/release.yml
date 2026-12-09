@@ -1,40 +1,102 @@
 # Kit repository only. install.sh does not copy this file into target repos.
-# Attaches an npm pack tarball to the GitHub release for a v* tag so a machine
-# that cannot git-clone this private repository can still install from the asset.
+#
+# One pipeline for every push to main (a merged develop -> main PR):
+#   selftest + continuity gates -> semantic-release -> sync main back into develop
+#
+# semantic-release reads the Conventional Commits since the last v* tag and decides
+# the next version (feat = minor, fix/perf = patch, breaking = major, anything else =
+# no release). When there is a release it updates package.json, package-lock.json and
+# CHANGELOG.md, pushes a "chore(release): X.Y.Z [skip ci]" commit to main, tags vX.Y.Z,
+# publishes to npm with provenance, and creates a GitHub Release with the `npm pack`
+# tarball attached. Configuration is in .releaserc.json.
 name: release
 
 on:
   push:
-    tags:
-      - "v*"
+    branches: [main]
+
+# Never run two releases at once, and never cancel one that is publishing.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  pack:
+  selftest:
+    uses: ./.github/workflows/kit-selftest.yml
+
+  continuity:
+    uses: ./.github/workflows/continuity.yml
+
+  release:
+    needs: [selftest, continuity]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      issues: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@v4
-      - name: Require Node.js 18 or newer
-        run: node -e 'const major = Number(process.versions.node.split(".")[0]); if (!(major >= 18)) { console.error(process.version); process.exit(1); }'
-      - name: Pack the installer tarball
-        run: npm pack --ignore-scripts
-      - name: Attach the tarball to the GitHub release
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          cache: npm
+      - run: npm ci
+      - name: Release with semantic-release
+        id: release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_PROVENANCE: "true"
         run: |
           set -euo pipefail
-          shopt -s nullglob
-          tarballs=(agent-handoff-kit-*.tgz)
-          if [[ "${#tarballs[@]}" -ne 1 ]]; then
-            echo "expected one tarball, found ${#tarballs[@]}" >&2
-            exit 1
-          fi
-          tgz="${tarballs[0]}"
-          notes="No-git install: download ${tgz} and run npx --yes ./${tgz} --target <dir>. See README.md."
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "$tgz" --clobber
+          before="$(git rev-parse HEAD)"
+          npx semantic-release
+          after="$(git rev-parse HEAD)"
+          # The git plugin adds one release commit only when a version was published.
+          if [[ "$before" != "$after" ]]; then
+            version="$(node -p 'require("./package.json").version')"
+            echo "released=true" >> "$GITHUB_OUTPUT"
+            echo "version=${version}" >> "$GITHUB_OUTPUT"
+            echo "Released v${version}" >> "$GITHUB_STEP_SUMMARY"
           else
-            gh release create "$GITHUB_REF_NAME" "$tgz" --title "$GITHUB_REF_NAME" --notes "$notes"
+            echo "released=false" >> "$GITHUB_OUTPUT"
+            echo "No releasable commits since the last release." >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Sync main back into develop
+        if: steps.release.outputs.released == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch origin main develop
+            git checkout -B develop origin/develop
+            if ! git merge origin/main -m "chore: sync release v${VERSION} into develop [skip ci]"; then
+              git merge --abort || true
+              echo "Merge conflict syncing main into develop; opening a PR instead." >&2
+              if [[ -z "$(gh pr list --base develop --head main --state open --json number --jq '.[0].number')" ]]; then
+                gh pr create --base develop --head main \
+                  --title "chore: sync release v${VERSION} into develop" \
+                  --body "Automatic merge of main into develop hit a conflict. Resolve it and merge (merge commit, not squash)."
+              fi
+              exit 1
+            fi
+            if git push origin develop; then
+              echo "develop is in sync with v${VERSION}" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "push rejected (develop moved); retrying ($attempt/3)" >&2
+          done
+          echo "could not push develop after 3 attempts" >&2
+          exit 1

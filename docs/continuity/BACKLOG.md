@@ -22,9 +22,14 @@ Selection rule lives in AGENTS.md. Lower priority runs first. A `doing` task bea
 ### T5 - Fix the Flutter trial install bugs
 - status: done
 - priority: 50
-- acceptance: Installing into a Flutter repo detects `flutter build`, `flutter test`, and `flutter analyze`. An existing `.gitignore` is not modified unless `--patch-gitignore` is set. A preset `core.hooksPath` is left in place, the enable command is printed and recorded, and `--chain-hooks` adds only missing wrappers. The workflow copied into a product repo runs continuity checks and does not run `scripts/test-install.sh`. The AWS example key is not stored contiguously, and `bash scripts/test-install.sh` passes.
+- acceptance: Installing into a Flutter repo detects a `flutter build <target>` (apk, ios, or web by platform folder), `flutter test`, and `flutter analyze`. An existing `.gitignore` is not modified unless `--patch-gitignore` is set. A preset `core.hooksPath` is left in place, the enable command is printed and recorded, and `--chain-hooks` adds only missing wrappers. The workflow copied into a product repo runs continuity checks and does not run `scripts/test-install.sh`. The AWS example key is not stored contiguously, and `bash scripts/test-install.sh` passes.
 
 ### T4 - Add an npx installer
 - status: done
 - priority: 40
 - acceptance: `npx --yes ./agent-handoff-kit-0.1.0.tgz --target <dir>` installs into an empty directory and into a directory that already has AGENTS.md and CLAUDE.md. Existing files are not overwritten. Symlinks are recreated when the tarball flattened them. core.hooksPath is set only when empty. bash scripts/test-install.sh passes. README lists the npx command first.
+
+### T6 - Automate releases from main
+- status: done
+- priority: 60
+- acceptance: PRs target develop. A push to main runs selftest and continuity, then semantic-release publishes @orolab/agent-handoff-kit to npm with provenance, tags vX.Y.Z, attaches the npm pack tarball to a GitHub Release, and syncs main back into develop. PRs into main show a release preview. RELEASING.md, PUBLISHING.md, README.md, and AGENTS.md describe the flow, and bash scripts/test-install.sh passes.

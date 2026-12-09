@@ -1,10 +1,17 @@
 # Kit repository only. install.sh does not copy this file into target repos.
+# Runs on pull requests into develop and main, on pushes to develop, and as a
+# reusable gate called by release.yml before anything is published.
 name: kit-selftest
 
 on:
   pull_request:
+    branches: [develop, main]
   push:
-    branches: [main]
+    branches: [develop]
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   selftest:
@@ -24,3 +31,31 @@ jobs:
         run: bash scripts/lint.sh
       - name: Continuity invariants, install tests, and npx pack
         run: bash scripts/test-install.sh
+
+  workflow-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint GitHub Actions workflows with actionlint
+        run: |
+          bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash) 1.7.12
+          ./actionlint -color
+
+  pr-title:
+    # Squash merges use the PR title as the commit subject, and semantic-release
+    # reads that subject to pick the version. Keep it Conventional Commits.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require a Conventional Commits PR title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([A-Za-z0-9._/-]+\))?(!)?: .+'
+          if [[ "$PR_TITLE" =~ $pattern ]]; then
+            echo "ok: $PR_TITLE"
+          else
+            echo "PR title must be Conventional Commits, for example: feat: add export" >&2
+            echo "got: $PR_TITLE" >&2
+            exit 1
+          fi

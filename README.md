@@ -14,7 +14,7 @@ The primary install comes from the npm registry and does not need git or a clone
 npx --yes @orolab/agent-handoff-kit --target ../my-app --idea "a shared grocery list for one household"
 ```
 
-From GitHub instead: `npx --yes github:orolab-studio/agent-handoff-kit --target ../my-app --idea "a shared grocery list for one household"`. That form needs git to be able to clone `github.com/orolab-studio/agent-handoff-kit`. There is no build step. Release steps are in [`PUBLISHING.md`](PUBLISHING.md).
+From GitHub instead: `npx --yes github:orolab-studio/agent-handoff-kit --target ../my-app --idea "a shared grocery list for one household"`. That form needs git to be able to clone `github.com/orolab-studio/agent-handoff-kit`. There is no build step. Release steps are in [`RELEASING.md`](RELEASING.md) (branch model, versioning, manual fallback, rollback) and [`PUBLISHING.md`](PUBLISHING.md).
 
 Add `--yes` in a script so npx does not ask before installing. `--force` replaces kit files that are already in the target. It still does not replace `AGENTS.md`: the original text stays, and the protocol is appended once.
 
@@ -27,7 +27,7 @@ bash install.sh --target ../my-app --idea "a shared grocery list for one househo
 A packed tarball installs the same way. Use a relative path; npx treats an absolute `.tgz` path as a program to execute:
 
 ```bash
-npx --yes ./agent-handoff-kit-0.1.0.tgz --target ../my-app --idea "a shared grocery list for one household"
+npx --yes ./orolab-agent-handoff-kit-<version>.tgz --target ../my-app --idea "a shared grocery list for one household"
 ```
 
 ## If `npx github:...` exits 128
@@ -49,7 +49,7 @@ gh repo clone orolab-studio/agent-handoff-kit
 bash install.sh --target ../my-app --idea "a shared grocery list for one household"
 ```
 
-Or pack a tarball on a machine that can already read the repository, copy `agent-handoff-kit-0.1.0.tgz` across, and run `npx --yes ./agent-handoff-kit-0.1.0.tgz --target ../my-app`. Pushing a `v*` tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which attaches that tarball to the GitHub release. Download steps are in [`PUBLISHING.md`](PUBLISHING.md).
+Or take the tarball from a GitHub release (every release has `orolab-agent-handoff-kit-<version>.tgz` attached, built by [`.github/workflows/release.yml`](.github/workflows/release.yml)), copy it across, and run `npx --yes ./orolab-agent-handoff-kit-<version>.tgz --target ../my-app`. Download steps are in [`PUBLISHING.md`](PUBLISHING.md).
 
 Then open `../my-app` in any agent and say `continue` or `làm tiếp`. The first task is to turn that sentence into a spec and a backlog. Product code waits until that task is done, unless you asked the agent to build in the same turn.
 
@@ -198,11 +198,28 @@ The check fails if the protocol shows up outside `AGENTS.md`, if a pointer drops
 
 `scripts/secret-scan.sh` ignores a line that contains `secret-scan:allow` and skips paths listed in `.secretscanignore` in the current directory (one fnmatch pattern per line, `#` comments allowed). The pre-commit hook runs that scan on staged files.
 
+## Contributing and releases
+
+This repository uses two long-lived branches. `develop` is the default branch and where day-to-day work lands. `main` is the released state.
+
+```text
+feature branch --PR--> develop --PR (merge commit)--> main --auto--> npm + GitHub Release
+```
+
+- Branch from `develop` and open pull requests with `--base develop` (`gh pr create --base develop`). CI on the PR runs the self-test, the continuity check, lint, actionlint, and a Conventional Commits check on the PR title. Merge with **squash**, so the PR title becomes the commit that picks the version.
+- Commits and PR titles must follow [Conventional Commits](https://www.conventionalcommits.org/): `feat:` bumps the minor version, `fix:` and `perf:` bump the patch version, a `!` or a `BREAKING CHANGE:` footer bumps the major version. `docs:`, `chore:`, `ci:`, `test:`, `refactor:`, and `style:` do not release. The `.githooks/commit-msg` hook enforces the format locally.
+- To release, open a PR from `develop` into `main` and merge it with a **merge commit** (not squash, so each conventional commit counts). A `release-preview` check on that PR prints the version that would be published.
+- A push to `main` runs [`release.yml`](.github/workflows/release.yml): the self-test and continuity gates, then semantic-release, which updates `package.json` and `CHANGELOG.md`, tags `vX.Y.Z`, publishes `@orolab/agent-handoff-kit` to npm with provenance, and creates a GitHub Release with the tarball attached. The workflow then merges `main` back into `develop`, so the version bump and changelog are on both branches.
+- Do not push to `main` by hand and do not run `npm publish` locally. Details, secrets, and recovery steps are in [`RELEASING.md`](RELEASING.md); installing a release tarball without git is in [`PUBLISHING.md`](PUBLISHING.md).
+
 ## File tree
 
 ```text
 package.json              npm package metadata (@orolab/agent-handoff-kit)
-PUBLISHING.md             release tarball and the manual npm publish
+RELEASING.md              branch model, versioning, release pipeline, fallback, rollback
+PUBLISHING.md             install a release tarball without git
+.releaserc.json           semantic-release configuration
+CHANGELOG.md              written by the release pipeline (do not edit)
 bin/cli.js                npx entry; runs install.sh when bash exists
 AGENTS.md                 canonical protocol, also what Codex reads
 CLAUDE.md                 @AGENTS.md import + pointer
@@ -235,7 +252,7 @@ scripts/{install,check-continuity,test-install,scan_repo,seed_state,select_next,
 
 Bộ kit này để agent nào mở repo cũng tiếp tục được việc, không cần giải thích lại.
 
-- Lấy kit: `npx --yes @orolab/agent-handoff-kit --target <thư-mục>` (từ npm). Cách khác từ GitHub: `npx --yes github:orolab-studio/agent-handoff-kit --target <thư-mục>`. Nếu lệnh thoát 128, git chưa đọc được repo (npx dừng trước khi kit chạy). Kiểm tra bằng `git ls-remote https://github.com/orolab-studio/agent-handoff-kit`. Cách khác: `gh repo clone orolab-studio/agent-handoff-kit` rồi `bash install.sh`, hoặc `npx --yes ./agent-handoff-kit-0.1.0.tgz`. Xem `PUBLISHING.md`.
+- Lấy kit: `npx --yes @orolab/agent-handoff-kit --target <thư-mục>` (từ npm). Cách khác từ GitHub: `npx --yes github:orolab-studio/agent-handoff-kit --target <thư-mục>`. Nếu lệnh thoát 128, git chưa đọc được repo (npx dừng trước khi kit chạy). Kiểm tra bằng `git ls-remote https://github.com/orolab-studio/agent-handoff-kit`. Cách khác: `gh repo clone orolab-studio/agent-handoff-kit` rồi `bash install.sh`, hoặc `npx --yes ./orolab-agent-handoff-kit-<version>.tgz`. Xem `PUBLISHING.md`.
 - Ý tưởng mới: `npx --yes @orolab/agent-handoff-kit --target ../du-an --idea "ý tưởng bằng lời thường"`
 - Cách khác, sau khi clone: `bash install.sh --target ../du-an`
 - Repo có sẵn: `npx --yes @orolab/agent-handoff-kit --target .` — không ghi đè file đã tồn tại. `.gitignore` có sẵn không bị sửa trừ khi có `--patch-gitignore` (gợi ý nằm ở `.gitignore.continuity`). `core.hooksPath` đã có thì được giữ nguyên và in lệnh bật hoặc `--chain-hooks`.
@@ -244,7 +261,7 @@ Bộ kit này để agent nào mở repo cũng tiếp tục được việc, kh�
 
 Quy tắc nằm ở `AGENTS.md`. Claude Code dùng `CLAUDE.md`, `.claude/settings.json`, và symlink trong `.claude/skills/` với `.claude/agents/`. Cursor (Grok Build) dùng `.cursor/rules/`, `.cursor/hooks.json`, và `.cursor/agents/`. Codex đọc `AGENTS.md`; hook của Codex là file mẫu `templates/codex-hooks.json`, không có thư mục `.codex` trong kit. Skill và hook dùng chung nằm ở `.agents/`.
 
-`bash scripts/lint.sh` và `bash scripts/format.sh` chạy tool nào dự án đã cài (eslint, biome, ruff, gofmt, cargo, dart, flutter, shellcheck, markdownlint) và bỏ qua tool chưa cài. `pubspec.yaml` có `sdk: flutter` thì lệnh là `flutter build`, `flutter test`, `flutter analyze`; Dart thuần thì `dart test` và `dart analyze`. `install.sh` bật `.githooks/` bằng `git config core.hooksPath .githooks` nếu repo git chưa đặt hook path. Bỏ qua hook bằng `CONTINUITY_SKIP_HOOKS=1`. Workflow cài vào repo sản phẩm chỉ chạy `scripts/check-continuity.sh` và lint file đổi. `scripts/test-install.sh` chỉ dùng cho kit.
+`bash scripts/lint.sh` và `bash scripts/format.sh` chạy tool nào dự án đã cài (eslint, biome, ruff, gofmt, cargo, dart, flutter, shellcheck, markdownlint) và bỏ qua tool chưa cài. `pubspec.yaml` có `sdk: flutter` thì lệnh là `flutter build apk` (hoặc `ios`/`web` tuỳ thư mục nền tảng có sẵn; không có thì ghi `none`), `flutter test`, `flutter analyze`; Dart thuần thì `dart test` và `dart analyze`. `install.sh` bật `.githooks/` bằng `git config core.hooksPath .githooks` nếu repo git chưa đặt hook path. Bỏ qua hook bằng `CONTINUITY_SKIP_HOOKS=1`. Workflow cài vào repo sản phẩm chỉ chạy `scripts/check-continuity.sh` và lint file đổi. `scripts/test-install.sh` chỉ dùng cho kit.
 
 Trước khi handoff, agent chạy role tester và reviewer trong `.agents/agents/`. Trạng thái dự án nằm ở `docs/continuity/`.
 

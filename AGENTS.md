@@ -145,6 +145,14 @@ gh repo clone orolab-studio/agent-handoff-kit
 bash install.sh --target <dir>
 ```
 
-Or pack a tarball on a machine that can read the repository (`npm pack`, or the `v*` tag workflow `.github/workflows/release.yml`) and on the other machine run `npx --yes ./agent-handoff-kit-0.1.0.tgz --target <dir>`. `bash install.sh` from a checkout does the same install.
+Or take `orolab-agent-handoff-kit-<version>.tgz` from a GitHub release (or `npm pack` it) and on the other machine run `npx --yes ./orolab-agent-handoff-kit-<version>.tgz --target <dir>`. `bash install.sh` from a checkout does the same install.
 
 The installer does not overwrite an existing file. An existing `AGENTS.md` keeps its text and gains the protocol once. That append is the only edit of a file that already exists. An existing `.gitignore` is not modified unless you pass `--patch-gitignore`; suggested lines are printed and written to `.gitignore.continuity`. `core.hooksPath` is set to `.githooks` only when it is empty. If it is already set, the installer prints `git -C <target> config core.hooksPath .githooks` and records that warning in the seeded STATUS and HANDOFF. `--chain-hooks` adds missing wrapper hooks in the existing hooks directory and does not replace hook files. Details are in `README.md`.
+
+## Working in the kit repository itself
+
+Applies only when the repository is `orolab-studio/agent-handoff-kit` (its `package.json` is named `@orolab/agent-handoff-kit`). Ignore it in any other repo.
+
+- Branch from `develop`, open the PR with `gh pr create --base develop`, and squash-merge it once CI passes. `develop` is the default branch.
+- Commit subjects and PR titles must be Conventional Commits (`feat:`, `fix:`, `perf:`, `docs:`, `chore:`, `ci:`, `test:`, `refactor:`). `feat` is a minor release, `fix` and `perf` are patch releases, `!` or `BREAKING CHANGE:` is major, the rest do not release.
+- Do not push to `main`, tag, edit the version in `package.json`, edit `CHANGELOG.md`, or run `npm publish`. A merged `develop` -> `main` PR triggers `.github/workflows/release.yml`, which does all of that and syncs `main` back into `develop`. See `RELEASING.md`.
