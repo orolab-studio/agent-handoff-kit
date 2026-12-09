@@ -12,6 +12,8 @@ AI coding sessions forget everything when they end. This kit puts the project's 
 
 *Editable source: [`docs/diagrams/overview.drawio`](docs/diagrams/overview.drawio) (open it in [diagrams.net](https://app.diagrams.net)).*
 
+The diagram is the main loop: setup installs the rules and state files, the agent works from them, checks run, you open a PR and merge, and the next session continues from the updated state. The steps below add the detail; every file is listed in [Files the kit installs](#files-the-kit-installs).
+
 1. **Setup.** `ahk setup` copies the kit into your repo, scans the repo (README, manifests, recent commits) to seed `docs/continuity/`, and sets `core.hooksPath` to `.githooks` if it is empty. It only installs the files for the tools you pick and never overwrites a file you already have.
 2. **Agent session.** In the agent chat you type `/continue`. The agent reads `AGENTS.md` and the state files, runs the build, test, and lint commands from `STATUS.md`, does the one task in `NOW.md`, runs the tester and reviewer roles, and then writes the handoff (`/handoff`). Tool hooks inject the state at session start, block dangerous commands, lint each edited file, and ask for a handoff on stop.
 3. **Commit and push.** Git hooks format and lint the staged files, scan for secrets, run the continuity check, require a Conventional Commits message, and run the tests before a push.
