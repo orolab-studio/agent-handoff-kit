@@ -17,30 +17,47 @@ const SENTINEL = 'continuity-protocol-' + 'canonical';
 function helpText() {
   return `agent-handoff-kit ${VERSION}
 
-usage: agent-handoff-kit [--target DIR] [--idea TEXT] [--reseed] [--force] [--dry-run]
+usage: agent-handoff-kit [--target DIR] [--idea TEXT] [--reseed] [--force]
+                       [--patch-gitignore] [--chain-hooks] [--dry-run]
 
-  --target DIR   Project to install into. Default: current directory.
-  --idea TEXT    Raw product idea. Seeds a bootstrap task instead of a README scan.
-  --reseed       Replace docs/continuity state files. Kit files are still kept
-                 unless you also pass --force.
-  --force        Replace kit files that already exist. Never replaces AGENTS.md;
-                 an existing AGENTS.md gets the protocol appended once.
-  --dry-run      Print actions without writing.
-  --help         Show this help.
-  --version      Print the package version.
+  --target DIR        Project to install into. Default: current directory.
+  --idea TEXT         Raw product idea. Seeds a bootstrap task instead of a README scan.
+  --reseed            Replace docs/continuity state files. Kit files are still kept
+                      unless you also pass --force.
+  --force             Replace kit files that already exist. Never replaces AGENTS.md;
+                      an existing AGENTS.md gets the protocol appended once.
+  --patch-gitignore   Append kit patterns to an existing .gitignore. Without this
+                      flag an existing .gitignore is not modified.
+  --chain-hooks       When core.hooksPath already points at a directory, write
+                      missing wrapper hooks there that call .githooks/*. Never
+                      overwrites an existing hook file.
+  --dry-run           Print actions without writing.
+  --help              Show this help.
+  --version           Print the package version.
 
-Existing files are skipped. An existing AGENTS.md keeps its original text and
-gains the protocol at the bottom if the protocol sentinel is missing.
-core.hooksPath is set to .githooks only when that git setting is empty.
+Existing files are skipped. The one intentional edit of an existing file is
+AGENTS.md: its original text stays, and the protocol is appended once when the
+sentinel is missing. An existing .gitignore is left untouched unless
+--patch-gitignore is set. core.hooksPath is set to .githooks only when that
+git setting is empty. If it is already set, this prints the command to switch
+or to chain hooks.
 
 Without cloning, from a machine that can git-read the private repository:
 
   npx github:thiendev2109/agent-handoff-kit --target <dir> [--idea "text"] [--force]
 
-Add --yes in a script so npx does not ask first. Nothing is published to the
-npm registry, and there is no build step. From a checkout, bash install.sh
-does the same install. When bash is missing, this program copies the kit
-with Node and still refuses to overwrite existing files.
+Add --yes in a script so npx does not ask first. The package is private and
+is not on the npm registry (see PUBLISHING.md). There is no build step.
+
+If npx exits 128, git could not read the private repository. This program
+has not started, so the only text may be npm's upgrade notice. Check with:
+
+  git ls-remote https://github.com/thiendev2109/agent-handoff-kit
+
+Fallbacks: gh repo clone thiendev2109/agent-handoff-kit, then bash install.sh,
+or npx --yes ./agent-handoff-kit-<version>.tgz --target <dir>. From a checkout,
+bash install.sh does the same install. When bash is missing, this program
+copies the kit with Node and still refuses to overwrite an existing file.
 `;
 }
 
@@ -112,6 +129,8 @@ function parseArgs(argv) {
     reseed: false,
     force: false,
     dryRun: false,
+    patchGitignore: false,
+    chainHooks: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -124,10 +143,12 @@ function parseArgs(argv) {
     } else if (arg === '--reseed') opts.reseed = true;
     else if (arg === '--force') opts.force = true;
     else if (arg === '--dry-run') opts.dryRun = true;
+    else if (arg === '--patch-gitignore') opts.patchGitignore = true;
+    else if (arg === '--chain-hooks') opts.chainHooks = true;
     else if (arg === '--') continue;
     else {
       console.error(`unknown arg: ${arg}`);
-      console.error('usage: agent-handoff-kit [--target DIR] [--idea TEXT] [--reseed] [--force] [--dry-run]');
+      console.error('usage: agent-handoff-kit [--target DIR] [--idea TEXT] [--reseed] [--force] [--patch-gitignore] [--chain-hooks] [--dry-run]');
       process.exit(2);
     }
   }
@@ -268,14 +289,20 @@ function copyItem(rel, links, target, force, dryRun) {
   console.log(`copy ${rel}`);
 }
 
-function mergeGitignore(target, dryRun) {
+function shellQuote(value) {
+  if (/^[A-Za-z0-9_./:-]+$/.test(value)) return value;
+  return `'${String(value).replace(/'/g, `'\\''`)}'`;
+}
+
+function mergeGitignore(target, opts) {
   const dest = path.join(target, '.gitignore');
+  const suggestion = path.join(target, '.gitignore.continuity');
   // npm install renames a packed .gitignore to .npmignore, so the patterns
   // live in a normal file that survives npx.
   const src = path.join(KIT, 'templates', 'gitignore.txt');
   if (!isFile(src)) fail('error: kit is missing templates/gitignore.txt', 1);
   if (!exists(dest)) {
-    if (dryRun) {
+    if (opts.dryRun) {
       console.log('would copy .gitignore');
       return;
     }
@@ -284,56 +311,128 @@ function mergeGitignore(target, dryRun) {
     return;
   }
   const have = new Set(fs.readFileSync(dest, 'utf8').split(/\r?\n/));
-  let added = false;
-  let extra = '';
+  const missing = [];
   for (const line of fs.readFileSync(src, 'utf8').split(/\r?\n/)) {
     if (!line || line.startsWith('#')) continue;
     if (have.has(line)) continue;
-    if (dryRun) {
-      console.log(`would add gitignore pattern ${line}`);
-      added = true;
-      continue;
-    }
-    if (!added) extra += '\n# continuity kit\n';
-    extra += `${line}\n`;
-    console.log(`gitignore add ${line}`);
-    added = true;
-    have.add(line);
+    missing.push(line);
   }
-  if (!dryRun && extra) fs.appendFileSync(dest, extra);
-  if (!added) console.log('skip .gitignore (patterns already present)');
+  if (missing.length === 0) {
+    console.log('skip .gitignore (patterns already present)');
+    return;
+  }
+  if (opts.patchGitignore) {
+    if (opts.dryRun) {
+      for (const line of missing) console.log(`would add gitignore pattern ${line}`);
+      return;
+    }
+    let extra = '\n# continuity kit\n';
+    for (const line of missing) {
+      extra += `${line}\n`;
+      console.log(`gitignore add ${line}`);
+    }
+    fs.appendFileSync(dest, extra);
+    return;
+  }
+  console.log('skip .gitignore (exists; not modified). Suggested lines:');
+  for (const line of missing) console.log(`  ${line}`);
+  console.log('Re-run with --patch-gitignore to append them.');
+  if (exists(suggestion)) {
+    console.log('skip .gitignore.continuity (exists)');
+    return;
+  }
+  if (opts.dryRun) {
+    console.log('would write .gitignore.continuity');
+    return;
+  }
+  const body = [
+    '# Suggested .gitignore lines from the continuity kit.',
+    '# The existing .gitignore was not modified.',
+    '# Append these yourself, or re-run the installer with --patch-gitignore.',
+    '',
+    ...missing,
+    '',
+  ].join('\n');
+  fs.writeFileSync(suggestion, body);
+  console.log('write .gitignore.continuity');
 }
 
-function enableHooks(target, dryRun) {
+function chainHooks(target, current, opts) {
+  const hookDir = path.isAbsolute(current) ? current : path.join(target, current);
+  if (!exists(hookDir) || !fs.statSync(hookDir).isDirectory()) {
+    console.log(`warning: --chain-hooks: hooks directory ${hookDir} does not exist; no wrapper was written`);
+    return ' The hooks directory does not exist, so --chain-hooks wrote nothing.';
+  }
+  const chained = [];
+  for (const hook of ['pre-commit', 'commit-msg', 'pre-push']) {
+    const dest = path.join(hookDir, hook);
+    if (exists(dest)) {
+      console.log(`skip chain ${hook} (exists)`);
+      continue;
+    }
+    if (opts.dryRun) {
+      console.log(`would chain ${hook} -> .githooks/${hook}`);
+      chained.push(hook);
+      continue;
+    }
+    const body = `#!/usr/bin/env bash
+# Continuity kit chain wrapper. Calls the versioned hook.
+set -euo pipefail
+root="$(git rev-parse --show-toplevel)"
+exec bash "$root/.githooks/${hook}" "$@"
+`;
+    fs.writeFileSync(dest, body);
+    fs.chmodSync(dest, 0o755);
+    console.log(`chain ${hook} -> .githooks/${hook}`);
+    chained.push(hook);
+  }
+  if (chained.length > 0) {
+    return ` Wrapper hooks were added for: ${chained.join(', ')}. Those call .githooks. Hook files that already existed were left unchanged and do not call .githooks.`;
+  }
+  return ' --chain-hooks found no missing hook files to wrap, so .githooks will not run until core.hooksPath is .githooks.';
+}
+
+function enableHooks(target, opts) {
   const probe = spawnSync('git', ['-C', target, 'rev-parse', '--is-inside-work-tree'], { encoding: 'utf8' });
   if (probe.error && probe.error.code === 'ENOENT') {
     console.log('skip core.hooksPath (git was not found)');
-    return;
+    return '';
   }
   if (probe.status !== 0 || probe.stdout.trim() !== 'true') {
     console.log('skip core.hooksPath (not a git repository)');
-    return;
+    return '';
   }
   const current = spawnSync('git', ['-C', target, 'config', '--get', 'core.hooksPath'], { encoding: 'utf8' });
   const value = (current.stdout || '').trim();
+  const quoted = shellQuote(target);
   if (!value) {
-    if (dryRun) {
+    if (opts.dryRun) {
       console.log('would set core.hooksPath .githooks');
-      return;
+    } else {
+      const set = spawnSync('git', ['-C', target, 'config', 'core.hooksPath', '.githooks'], { encoding: 'utf8' });
+      if (set.status !== 0) {
+        process.stderr.write(set.stderr || '');
+        process.exit(set.status === null ? 1 : set.status);
+      }
+      console.log('set core.hooksPath .githooks');
     }
-    const set = spawnSync('git', ['-C', target, 'config', 'core.hooksPath', '.githooks'], { encoding: 'utf8' });
-    if (set.status !== 0) {
-      process.stderr.write(set.stderr || '');
-      process.exit(set.status === null ? 1 : set.status);
-    }
-    console.log('set core.hooksPath .githooks');
-    return;
+    if (opts.chainHooks) console.log('skip --chain-hooks (core.hooksPath is .githooks)');
+    return '';
   }
   if (value === '.githooks') {
     console.log('skip core.hooksPath (already .githooks)');
-    return;
+    if (opts.chainHooks) console.log('skip --chain-hooks (core.hooksPath is .githooks)');
+    return '';
   }
-  console.log(`warning: core.hooksPath is ${value}; left unchanged`);
+  console.log(`warning: core.hooksPath is '${value}'; left unchanged. Hooks in .githooks will not run.`);
+  console.log('  Enable them with:');
+  console.log(`    git -C ${quoted} config core.hooksPath .githooks`);
+  console.log('  Or chain them without overwriting existing hook files:');
+  console.log(`    bash install.sh --target ${quoted} --chain-hooks`);
+  if (opts.chainHooks) {
+    return `core.hooksPath is '${value}' and was left unchanged. Enable: git -C ${quoted} config core.hooksPath .githooks.${chainHooks(target, value, opts)}`;
+  }
+  return `core.hooksPath is '${value}' and was left unchanged, so .githooks will not run. Enable: git -C ${quoted} config core.hooksPath .githooks. Chain without overwriting hook files: bash install.sh --target ${quoted} --chain-hooks.`;
 }
 
 function installWithNode(opts) {
@@ -366,8 +465,8 @@ function installWithNode(opts) {
   console.log(`scan: wrote ${Buffer.byteLength(scan.stdout)} bytes`);
 
   for (const rel of items) copyItem(rel, links, target, opts.force, opts.dryRun);
-  mergeGitignore(target, opts.dryRun);
-  enableHooks(target, opts.dryRun);
+  mergeGitignore(target, opts);
+  const hooksNote = enableHooks(target, opts);
 
   const status = path.join(target, 'docs', 'continuity', 'STATUS.md');
   if (isFile(status) && !opts.reseed) {
@@ -381,6 +480,7 @@ function installWithNode(opts) {
       fs.writeFileSync(scanPath, scan.stdout);
       const args = [path.join(KIT, 'scripts', 'seed_state.py'), '--target', target, '--scan', scanPath];
       if (opts.idea) args.push('--idea', opts.idea);
+      if (hooksNote) args.push('--hooks-note', hooksNote);
       if (opts.reseed) args.push('--reseed');
       const seeded = spawnSync(py, args, { stdio: 'inherit' });
       if (seeded.status !== 0) process.exit(seeded.status === null ? 1 : seeded.status);

@@ -8,7 +8,7 @@ The protocol is only in [`AGENTS.md`](AGENTS.md). That file is also what Codex r
 
 ## New idea
 
-The primary install does not need a clone. The repository is private, so `npx` can read it only when your git credentials can clone `github.com/thiendev2109/agent-handoff-kit` (an HTTPS credential helper or an SSH key). Nothing is published to the npm registry, and the package has no build step.
+The primary install does not need a clone. The repository is private, and `package.json` stays `"private": true`, so nothing is on the npm registry yet. `npx` can read the repository only when your git credentials can clone `github.com/thiendev2109/agent-handoff-kit` (an HTTPS credential helper or an SSH key). There is no build step. Publishing later is a manual step in [`PUBLISHING.md`](PUBLISHING.md).
 
 ```bash
 npx github:thiendev2109/agent-handoff-kit --target ../my-app --idea "a shared grocery list for one household"
@@ -28,6 +28,27 @@ A packed tarball installs the same way. Use a relative path; npx treats an absol
 npx --yes ./agent-handoff-kit-0.1.0.tgz --target ../my-app --idea "a shared grocery list for one household"
 ```
 
+## If `npx github:...` exits 128
+
+`npx` clones the repository before this kit's code runs. When git cannot read the private repository it exits 128, and the only text on screen may be npm's upgrade notice. There is nothing for the installer to catch.
+
+Check access:
+
+```bash
+git ls-remote https://github.com/thiendev2109/agent-handoff-kit
+```
+
+A successful listing means the primary `npx github:...` command can work. If that command fails, use one of these instead.
+
+Clone with the GitHub CLI (its credentials are separate from the git credential helper `npx` uses), then install:
+
+```bash
+gh repo clone thiendev2109/agent-handoff-kit
+bash install.sh --target ../my-app --idea "a shared grocery list for one household"
+```
+
+Or pack a tarball on a machine that can already read the repository, copy `agent-handoff-kit-0.1.0.tgz` across, and run `npx --yes ./agent-handoff-kit-0.1.0.tgz --target ../my-app`. Pushing a `v*` tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which attaches that tarball to the GitHub release. Download steps are in [`PUBLISHING.md`](PUBLISHING.md).
+
 Then open `../my-app` in any agent and say `continue` or `làm tiếp`. The first task is to turn that sentence into a spec and a backlog. Product code waits until that task is done, unless you asked the agent to build in the same turn.
 
 To turn **this** checkout into the product instead of a new directory:
@@ -46,7 +67,9 @@ npx github:thiendev2109/agent-handoff-kit --target /path/to/your/repo
 
 From a checkout: `bash install.sh --target /path/to/your/repo`.
 
-The script copies kit files that are missing. It does not overwrite a file that is already there. If `AGENTS.md` exists, your text stays and the protocol is appended once. If `CLAUDE.md` exists, it is left untouched and the script warns you: Claude Code will ignore `AGENTS.md` until the first line of that file is `@AGENTS.md`.
+The script copies kit files that are missing. It does not overwrite a file that is already there. If `AGENTS.md` exists, your text stays and the protocol is appended once. That append is the only change the installer makes to a file that already exists. If `CLAUDE.md` exists, it is left untouched and the script warns you: Claude Code will ignore `AGENTS.md` until the first line of that file is `@AGENTS.md`.
+
+If `.gitignore` is missing, the installer creates it from `templates/gitignore.txt`. If `.gitignore` already exists, it is not modified. The installer prints the suggested lines and writes them to `.gitignore.continuity` (a new file; an existing one is left alone). Pass `--patch-gitignore` when you want those lines appended to `.gitignore`.
 
 The installer scans the repo (README, manifests, recent commits) and writes `docs/continuity/`. Treat that scan as unverified. The first task says so.
 
@@ -56,9 +79,9 @@ Run it again any time. A second run skips everything it already installed.
 npx github:thiendev2109/agent-handoff-kit --dry-run --target .
 ```
 
-`bin/cli.js` runs `bash install.sh` when bash is on `PATH`. Without bash, the same program copies the files with Node. Both paths skip existing files, append the protocol to an existing `AGENTS.md` only once, and set `git config core.hooksPath .githooks` only when that setting is empty. Python 3 is still required to seed `docs/continuity/`.
+`bin/cli.js` runs `bash install.sh` when bash is on `PATH`. Without bash, the same program copies the files with Node. Both paths skip existing files, append the protocol to an existing `AGENTS.md` only once, leave an existing `.gitignore` alone unless `--patch-gitignore` is set, and set `git config core.hooksPath .githooks` only when that setting is empty. Python 3 is still required to seed `docs/continuity/`.
 
-npm may unpack `.claude/skills`, `.claude/agents`, and `.cursor/agents` as ordinary files. The installer still writes those paths as symlinks into `.agents/`. npm also renames a packed `.gitignore` to `.npmignore`, so the patterns it merges come from `templates/gitignore.txt`.
+npm may unpack `.claude/skills`, `.claude/agents`, and `.cursor/agents` as ordinary files. The installer still writes those paths as symlinks into `.agents/`. npm also renames a packed `.gitignore` to `.npmignore`, so the patterns that would be suggested come from `templates/gitignore.txt`.
 
 A lone `curl` of `install.sh` is not enough: the script copies sibling files from the kit. Use the `npx github:...` command above, or clone https://github.com/thiendev2109/agent-handoff-kit and point `--target` at the project. You can also use GitHub **Use this template** on that repository to create a new repo that already contains the kit.
 
@@ -100,20 +123,32 @@ On Windows, check the kit out with symlinks enabled (`git config core.symlinks t
 | Python | `ruff check` | `ruff format` |
 | Go | `gofmt -l`, and `golangci-lint` on a full run | `gofmt -w` |
 | Rust | `rustfmt --check`, and `cargo clippy` on a full run | `rustfmt` or `cargo fmt` |
+| Flutter (`sdk: flutter` in `pubspec.yaml`) | `flutter analyze`, and `dart format --set-exit-if-changed` | `dart format` |
+| Dart | `dart analyze`, and `dart format --set-exit-if-changed` | `dart format` |
 | Shell | `shellcheck` | none |
 | Markdown | `markdownlint` | none |
+
+`dart format` uses `dart` on `PATH`, or the `dart` binary next to `flutter` when only Flutter is installed. If neither is installed, the script prints `skip dart format (not installed)` and continues. The same skip applies to `flutter analyze` and `dart analyze`.
+
+`scripts/test.sh` runs the `test` command recorded in `docs/continuity/STATUS.md`. It skips when that line is `none` or `unknown`. It also skips, with a message, when the command starts with `flutter` or `dart` and that program is not installed.
 
 Pass paths to limit the run: `bash scripts/lint.sh --files src/app.ts`. With no paths, the command walks the repo. CI installs `shellcheck` and `markdownlint` and lints this kit.
 
 ## Git hooks
 
-Versioned hooks live in `.githooks/`. On a git checkout, `install.sh` sets `core.hooksPath` to `.githooks` when that setting is empty. It does not replace a path you already chose.
+Versioned hooks live in `.githooks/`. On a git checkout, `install.sh` sets `core.hooksPath` to `.githooks` when that setting is empty. It does not replace a path you already chose. When a path is already set, the installer leaves it and prints the command to switch:
+
+```bash
+git -C <target> config core.hooksPath .githooks
+```
+
+It also prints how to chain instead. `--chain-hooks` writes a small wrapper for each missing hook in the existing hooks directory. Each wrapper calls the matching `.githooks/*` script. The installer never overwrites a hook file that is already there. The same warning is recorded in the seeded `STATUS.md` and `HANDOFF.md`.
 
 | Hook | What it does |
 | --- | --- |
 | `pre-commit` | Format and lint staged files, scan them for secrets, run `scripts/check-continuity.sh` |
 | `commit-msg` | Require a [Conventional Commits](https://www.conventionalcommits.org/) subject. `Merge`, `Revert`, `fixup!`, and `squash!` are allowed |
-| `pre-push` | Run the `test` command from `docs/continuity/STATUS.md` |
+| `pre-push` | Run the `test` command from `docs/continuity/STATUS.md`. Skip `flutter` and `dart` commands when that tool is not installed |
 
 `CONTINUITY_SKIP_HOOKS=1` skips all three. A missing linter does not block the commit.
 
@@ -155,12 +190,17 @@ bash scripts/check-continuity.sh
 bash scripts/test-install.sh
 ```
 
-The check fails if the protocol shows up outside `AGENTS.md`, if a pointer drops the shared paragraph, if a skill symlink breaks, if a removed tool adapter is present, or if `NOW.md` disagrees with the backlog. It warns when a diff changes other files and does not touch `docs/continuity/`. `--strict` turns that warning into a failure. `.github/workflows/continuity.yml` runs the install tests.
+The check fails if the protocol shows up outside `AGENTS.md`, if a pointer drops the shared paragraph, if a skill symlink breaks, if a removed tool adapter is present, or if `NOW.md` disagrees with the backlog. It warns when a diff changes other files and does not touch `docs/continuity/`. `--strict` turns that warning into a failure.
+
+`.github/workflows/continuity.yml` is what the installer copies into a product repo. It runs `scripts/check-continuity.sh` and, when a diff is available, `scripts/lint.sh` on the changed files only. It does not run `scripts/test-install.sh` and it does not lint the whole tree. The kit's own install tests and full lint live in `.github/workflows/kit-selftest.yml`, which the installer does not copy. `scripts/test-install.sh` stays in this repository for that workflow and is not copied either.
+
+`scripts/secret-scan.sh` ignores a line that contains `secret-scan:allow` and skips paths listed in `.secretscanignore` in the current directory (one fnmatch pattern per line, `#` comments allowed). The pre-commit hook runs that scan on staged files.
 
 ## File tree
 
 ```text
-package.json              npx metadata; private, not published
+package.json              npx metadata; private until the owner publishes
+PUBLISHING.md             release tarball and the later manual npm publish
 bin/cli.js                npx entry; runs install.sh when bash exists
 AGENTS.md                 canonical protocol, also what Codex reads
 CLAUDE.md                 @AGENTS.md import + pointer
@@ -176,7 +216,9 @@ CLAUDE.md                 @AGENTS.md import + pointer
 .agents/hooks/{session-start,pre-tool,post-edit,stop-handoff}.sh
 .githooks/{pre-commit,commit-msg,pre-push}
 install.sh
-.github/workflows/continuity.yml
+.github/workflows/continuity.yml      copied into target repos
+.github/workflows/kit-selftest.yml    kit CI only; not installed
+.github/workflows/release.yml         tag tarball; not installed
 docs/continuity/{VISION,STATUS,BACKLOG,NOW,DECISIONS,HANDOFF,README}.md
 docs/SOURCES.md
 templates/adapter-pointer.md
@@ -184,23 +226,23 @@ templates/codex-hooks.json
 templates/install-files.txt
 templates/symlinks.txt
 templates/gitignore.txt
-scripts/{install,check-continuity,test-install,scan_repo,seed_state,select_next,quality,lint,format,secret-scan}.sh|.py
+scripts/{install,check-continuity,test-install,scan_repo,seed_state,select_next,quality,lint,format,test,secret-scan}.sh|.py
 ```
 
 ## Tiếng Việt
 
 Bộ kit này để agent nào mở repo cũng tiếp tục được việc, không cần giải thích lại.
 
-- Lấy kit: `npx github:thiendev2109/agent-handoff-kit --target <thư-mục>`. Repo đang private, nên git phải đọc được GitHub. Không có gói trên npm.
+- Lấy kit: `npx github:thiendev2109/agent-handoff-kit --target <thư-mục>`. Repo đang private và package vẫn `private: true`. Nếu lệnh thoát 128, git chưa đọc được repo (npx dừng trước khi kit chạy). Kiểm tra bằng `git ls-remote https://github.com/thiendev2109/agent-handoff-kit`. Cách khác: `gh repo clone thiendev2109/agent-handoff-kit` rồi `bash install.sh`, hoặc `npx --yes ./agent-handoff-kit-0.1.0.tgz`. Xem `PUBLISHING.md`.
 - Ý tưởng mới: `npx github:thiendev2109/agent-handoff-kit --target ../du-an --idea "ý tưởng bằng lời thường"`
 - Cách khác, sau khi clone: `bash install.sh --target ../du-an`
-- Repo có sẵn: `npx github:thiendev2109/agent-handoff-kit --target .` — không ghi đè file đã tồn tại
+- Repo có sẵn: `npx github:thiendev2109/agent-handoff-kit --target .` — không ghi đè file đã tồn tại. `.gitignore` có sẵn không bị sửa trừ khi có `--patch-gitignore` (gợi ý nằm ở `.gitignore.continuity`). `core.hooksPath` đã có thì được giữ nguyên và in lệnh bật hoặc `--chain-hooks`.
 - Trong agent, gõ `làm tiếp` hoặc `continue`
 - Tool không tự đọc file thì dán: `Read AGENTS.md and follow it. Then read docs/continuity/STATUS.md and docs/continuity/NOW.md and do that task.`
 
 Quy tắc nằm ở `AGENTS.md`. Claude Code dùng `CLAUDE.md`, `.claude/settings.json`, và symlink trong `.claude/skills/` với `.claude/agents/`. Cursor (Grok Build) dùng `.cursor/rules/`, `.cursor/hooks.json`, và `.cursor/agents/`. Codex đọc `AGENTS.md`; hook của Codex là file mẫu `templates/codex-hooks.json`, không có thư mục `.codex` trong kit. Skill và hook dùng chung nằm ở `.agents/`.
 
-`bash scripts/lint.sh` và `bash scripts/format.sh` chạy tool nào dự án đã cài (eslint, biome, ruff, gofmt, cargo, shellcheck, markdownlint) và bỏ qua tool chưa cài. `install.sh` bật `.githooks/` bằng `git config core.hooksPath .githooks` nếu repo git chưa đặt hook path. Bỏ qua hook bằng `CONTINUITY_SKIP_HOOKS=1`.
+`bash scripts/lint.sh` và `bash scripts/format.sh` chạy tool nào dự án đã cài (eslint, biome, ruff, gofmt, cargo, dart, flutter, shellcheck, markdownlint) và bỏ qua tool chưa cài. `pubspec.yaml` có `sdk: flutter` thì lệnh là `flutter build`, `flutter test`, `flutter analyze`; Dart thuần thì `dart test` và `dart analyze`. `install.sh` bật `.githooks/` bằng `git config core.hooksPath .githooks` nếu repo git chưa đặt hook path. Bỏ qua hook bằng `CONTINUITY_SKIP_HOOKS=1`. Workflow cài vào repo sản phẩm chỉ chạy `scripts/check-continuity.sh` và lint file đổi. `scripts/test-install.sh` chỉ dùng cho kit.
 
 Trước khi handoff, agent chạy role tester và reviewer trong `.agents/agents/`. Trạng thái dự án nằm ở `docs/continuity/`.
 

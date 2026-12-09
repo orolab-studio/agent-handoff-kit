@@ -130,4 +130,21 @@ Primary install, without cloning:
 npx github:thiendev2109/agent-handoff-kit --target <dir> [--idea "text"] [--force]
 ```
 
-The GitHub repository is private, so that command needs git credentials that can read it. The package is not published to npm. From a checkout, `bash install.sh` does the same install. Both refuse to overwrite an existing file, and both set `core.hooksPath` only when it is empty. Details are in `README.md`.
+The GitHub repository is private, and `package.json` stays `"private": true` (nothing is on the npm registry until the owner publishes it; see `PUBLISHING.md`). `npx` clones with git before this kit's code runs. If those credentials cannot read the repository, git exits 128 and the only text you see may be npm's upgrade notice.
+
+Check access:
+
+```bash
+git ls-remote https://github.com/thiendev2109/agent-handoff-kit
+```
+
+If that fails, install without asking `npx` to clone:
+
+```bash
+gh repo clone thiendev2109/agent-handoff-kit
+bash install.sh --target <dir>
+```
+
+Or pack a tarball on a machine that can read the repository (`npm pack`, or the `v*` tag workflow `.github/workflows/release.yml`) and on the other machine run `npx --yes ./agent-handoff-kit-0.1.0.tgz --target <dir>`. `bash install.sh` from a checkout does the same install.
+
+The installer does not overwrite an existing file. An existing `AGENTS.md` keeps its text and gains the protocol once. That append is the only edit of a file that already exists. An existing `.gitignore` is not modified unless you pass `--patch-gitignore`; suggested lines are printed and written to `.gitignore.continuity`. `core.hooksPath` is set to `.githooks` only when it is empty. If it is already set, the installer prints `git -C <target> config core.hooksPath .githooks` and records that warning in the seeded STATUS and HANDOFF. `--chain-hooks` adds missing wrapper hooks in the existing hooks directory and does not replace hook files. Details are in `README.md`.

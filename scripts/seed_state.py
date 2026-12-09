@@ -30,7 +30,7 @@ def write(path: Path, text: str, reseed: bool) -> str:
     return f"{action} {path.name}"
 
 
-def build(scan: dict, idea: str) -> dict[str, str]:
+def build(scan: dict, idea: str, hooks_note: str = "") -> dict[str, str]:
     date = today()
     stamp = now_stamp()
     readme = scan.get("readme") or {}
@@ -38,6 +38,7 @@ def build(scan: dict, idea: str) -> dict[str, str]:
     title = fence(str(readme.get("title") or ""))
     paragraph = fence(str(readme.get("paragraph") or ""))
     idea = fence(idea)
+    hooks_note = fence(hooks_note)
 
     if idea:
         phase = "bootstrap"
@@ -97,6 +98,13 @@ def build(scan: dict, idea: str) -> dict[str, str]:
         questions = "- What should this project become?"
         raw = "Not provided yet. Paste the idea in chat or re-run install.sh --idea \"...\"."
         vision_status = "draft"
+
+    # Double braces so a path in the note cannot break the f-strings below.
+    safe_hooks = hooks_note.replace("{", "{{").replace("}", "}}")
+    hooks_section = f"\n## Hooks\n\n{safe_hooks}\n" if hooks_note else ""
+    half_done = "Vision and commands are unverified."
+    if hooks_note:
+        half_done = f"{half_done} {safe_hooks}"
 
     langs = scan.get("languages") or []
     git_log = scan.get("git_log") or []
@@ -166,7 +174,7 @@ def build(scan: dict, idea: str) -> dict[str, str]:
 - build: {commands.get("build", "none")}
 - test: {commands.get("test", "none")}
 - lint: {commands.get("lint", "none")}
-
+{hooks_section}
 ## Scan
 
 Installer output. Unverified until the first task says otherwise.
@@ -208,7 +216,7 @@ Newest entries go at the top. Do not rewrite older entries.
 ## {stamp} - installer
 
 - did: Installed the continuity kit and seeded docs/continuity from a repo scan.
-- half_done: Vision and commands are unverified.
+- half_done: {half_done}
 - blockers: none
 - exact_next: {exact}
 - commits: none
@@ -222,11 +230,12 @@ def main() -> int:
     parser.add_argument("--target", required=True)
     parser.add_argument("--scan", required=True, help="Path to scan JSON")
     parser.add_argument("--idea", default="")
+    parser.add_argument("--hooks-note", default="")
     parser.add_argument("--reseed", action="store_true")
     args = parser.parse_args()
     target = Path(args.target).resolve()
     scan = json.loads(Path(args.scan).read_text(encoding="utf-8"))
-    files = build(scan, args.idea)
+    files = build(scan, args.idea, args.hooks_note)
     state = target / "docs" / "continuity"
     logs = []
     for name, text in files.items():

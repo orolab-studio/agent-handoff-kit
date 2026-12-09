@@ -1,10 +1,10 @@
 # Status
 
-- updated: 2026-12-08
+- updated: 2026-12-09
 - phase: steady
 - health: green
 - active_task: none
-- next_action: Do not invent work. The kit installs with npx github:thiendev2109/agent-handoff-kit. If the human pastes a product idea, bootstrap it.
+- next_action: Do not invent work. The kit installs with npx github:thiendev2109/agent-handoff-kit. If that clone fails, use the fallbacks in README.md. If the human pastes a product idea, bootstrap it.
 
 ## Commands
 

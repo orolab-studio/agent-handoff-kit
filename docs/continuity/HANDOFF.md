@@ -2,6 +2,14 @@
 
 Newest entries go at the top. Do not rewrite older entries.
 
+## 2026-12-09T00:38Z - cursor
+
+- did: Fixed the Flutter trial install bugs (T5). Root manifests now include pubspec.yaml (Flutter vs Dart), Gemfile, Gradle/Maven, .NET projects, and Package.swift. Lint, format, scripts/test.sh, and pre-push skip missing Dart/Flutter tools. An existing .gitignore is not modified unless --patch-gitignore; suggestions go to .gitignore.continuity. A preset core.hooksPath is warned with the enable command, recorded in seeded STATUS and HANDOFF, and --chain-hooks adds only missing wrappers. Product repos get a continuity workflow that does not run the kit self-test. The self-test, release tarball workflow, and scripts/test-install.sh stay out of the install manifest. The AWS example key is built at runtime, and secret-scan honors secret-scan:allow and .secretscanignore. README, AGENTS.md, and PUBLISHING.md document the npx exit 128 fallbacks. package.json stays private.
+- half_done: none
+- blockers: none
+- exact_next: Do not invent work. The kit installs with npx github:thiendev2109/agent-handoff-kit. If that clone fails, use the fallbacks in README.md. If the human pastes a product idea, bootstrap it.
+- commits: 8fff514
+
 ## 2026-12-08T15:05Z - cursor
 
 - did: Added an npx installer (`bin/cli.js`, private `package.json` 0.1.0, no prepare script). It runs `install.sh` when bash exists and copies with Node otherwise. Symlinks are recreated from `templates/symlinks.txt` because npm pack stores them as regular files. Ignore patterns ship in `templates/gitignore.txt` because npm renames a packed `.gitignore` to `.npmignore`. Existing files are still skipped, and `core.hooksPath` is set only when empty. README lists `npx github:thiendev2109/agent-handoff-kit` first. `bash scripts/test-install.sh` passed, including pack, empty-dir install, existing AGENTS.md/CLAUDE.md, flattened symlinks, and the Node fallback. No claude, cursor-agent, or codex binary was on PATH, so there was no headless agent session.

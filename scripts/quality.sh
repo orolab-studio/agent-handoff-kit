@@ -48,6 +48,7 @@ if [[ "$FULL" -eq 1 ]]; then
     -not -path './build/*' \
     -not -path './target/*' \
     -not -path './__pycache__/*' \
+    -not -path '*/.dart_tool/*' \
     | sed 's|^\./||' | sort)
 fi
 
@@ -125,8 +126,34 @@ js_files() { collect '*.js' && collect '*.jsx' && collect '*.ts' && collect '*.t
 py_files() { collect '*.py'; }
 go_files() { collect '*.go'; }
 rs_files() { collect '*.rs'; }
+dart_files() { collect '*.dart'; }
 sh_files() { collect '*.sh' && collect '.githooks/*'; }
 md_files() { collect '*.md'; }
+
+# Flutter SDK checkouts ship `dart` next to the `flutter` binary. Prefer a
+# `dart` on PATH, then that neighbor, so format still runs when only `flutter`
+# was added to PATH.
+resolve_dart() {
+  if have dart; then
+    command -v dart
+    return 0
+  fi
+  if have flutter; then
+    local flutter_bin candidate
+    flutter_bin="$(command -v flutter)"
+    candidate="$(cd "$(dirname "$flutter_bin")" && pwd)/dart"
+    if [[ -x "$candidate" ]]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  fi
+  return 1
+}
+
+flutter_pubspec() {
+  [[ -f pubspec.yaml ]] || return 1
+  grep -E -q '^[[:space:]]*sdk:[[:space:]]*flutter[[:space:]]*(#.*)?$' pubspec.yaml
+}
 
 if [[ "${#FILES[@]}" -eq 0 ]]; then
   note "no files"
@@ -162,6 +189,47 @@ if matches '*.js' || matches '*.jsx' || matches '*.ts' || matches '*.tsx' || mat
       fi
     else
       note "skip prettier (not installed)"
+    fi
+  fi
+fi
+
+if matches '*.dart'; then
+  dart_bin=""
+  if dart_bin="$(resolve_dart)"; then
+    if [[ "$MODE" == "format" ]]; then
+      run_files "$dart_bin" format < <(dart_files)
+    else
+      run_files "$dart_bin" format --output=none --set-exit-if-changed < <(dart_files)
+    fi
+  else
+    note "skip dart format (not installed)"
+  fi
+  if [[ "$MODE" == "lint" ]]; then
+    if flutter_pubspec && have flutter; then
+      if [[ "$FULL" -eq 1 ]]; then
+        run flutter analyze
+      else
+        run_files flutter analyze < <(dart_files)
+      fi
+    elif flutter_pubspec; then
+      note "skip flutter analyze (not installed)"
+      if [[ -n "$dart_bin" ]]; then
+        if [[ "$FULL" -eq 1 ]]; then
+          run "$dart_bin" analyze
+        else
+          run_files "$dart_bin" analyze < <(dart_files)
+        fi
+      else
+        note "skip dart analyze (not installed)"
+      fi
+    elif [[ -n "$dart_bin" ]]; then
+      if [[ "$FULL" -eq 1 ]]; then
+        run "$dart_bin" analyze
+      else
+        run_files "$dart_bin" analyze < <(dart_files)
+      fi
+    else
+      note "skip dart analyze (not installed)"
     fi
   fi
 fi

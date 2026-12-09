@@ -1,0 +1,26 @@
+# Kit repository only. install.sh does not copy this file into target repos.
+name: kit-selftest
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install shellcheck and markdownlint
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+          sudo npm install -g markdownlint-cli
+      - name: Require Node.js 18 or newer
+        run: node -e 'const major = Number(process.versions.node.split(".")[0]); if (!(major >= 18)) { console.error(process.version); process.exit(1); }'
+      - name: Lint scripts and markdown
+        run: bash scripts/lint.sh
+      - name: Continuity invariants, install tests, and npx pack
+        run: bash scripts/test-install.sh
