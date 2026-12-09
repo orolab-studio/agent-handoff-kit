@@ -8,7 +8,7 @@ Newest entries go at the top. Do not rewrite older entries.
 - half_done: none
 - blockers: none
 - exact_next: Do not invent work. The kit installs with npx github:thiendev2109/agent-handoff-kit. If that clone fails, use the fallbacks in README.md. If the human pastes a product idea, bootstrap it.
-- commits: pending
+- commits: 8fff514
 
 ## 2026-12-08T15:05Z - cursor
 
