@@ -26,7 +26,7 @@ Drop the kit into a new or existing repo. The next agent, whichever tool it is, 
 
 - A hosted service, account, or database.
 - A framework or application stack. The kit is files, a small Node installer, and shell scripts.
-- Publishing this kit to the npm registry from CI. The package stays `private: true` until the owner publishes it by hand. See `PUBLISHING.md`.
+- Publishing to npm by hand. CI publishes from `main`; see `RELEASING.md`.
 - Replacing a product's own README or an instruction file the project already had.
 
 ## Constraints

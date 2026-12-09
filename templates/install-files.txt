@@ -4,6 +4,8 @@
 # Not installed into target repos (kit maintenance only):
 #   .github/workflows/kit-selftest.yml
 #   .github/workflows/release.yml
+#   .github/workflows/release-preview.yml
+#   .releaserc.json, package-lock.json, CHANGELOG.md
 #   scripts/test-install.sh
 #   PUBLISHING.md
 AGENTS.md

@@ -28,3 +28,8 @@ Selection rule lives in AGENTS.md. Lower priority runs first. A `doing` task bea
 - status: done
 - priority: 40
 - acceptance: `npx --yes ./agent-handoff-kit-0.1.0.tgz --target <dir>` installs into an empty directory and into a directory that already has AGENTS.md and CLAUDE.md. Existing files are not overwritten. Symlinks are recreated when the tarball flattened them. core.hooksPath is set only when empty. bash scripts/test-install.sh passes. README lists the npx command first.
+
+### T6 - Automate releases from main
+- status: done
+- priority: 60
+- acceptance: PRs target develop. A push to main runs selftest and continuity, then semantic-release publishes @orolab/agent-handoff-kit to npm with provenance, tags vX.Y.Z, attaches the npm pack tarball to a GitHub Release, and syncs main back into develop. PRs into main show a release preview. RELEASING.md, PUBLISHING.md, README.md, and AGENTS.md describe the flow, and bash scripts/test-install.sh passes.

@@ -2,6 +2,14 @@
 
 Newest entries go at the top. Do not rewrite older entries.
 
+## 2026-12-09T06:50Z - cursor
+
+- did: Added the CI/CD pipeline for the develop/main branch model (T6, D9). `release.yml` now runs on pushes to `main`: selftest and continuity gates, semantic-release (`.releaserc.json`, Node 24, devDependencies pinned in package-lock.json) with npm provenance, tag, CHANGELOG.md, GitHub Release with the npm pack tarball, then a merge of main back into develop. `release-preview.yml` dry-runs the next version on PRs into main. `kit-selftest.yml` runs on PRs into develop and main, adds actionlint and a PR-title check, and is reusable. `continuity.yml` gained workflow_call. test-install.sh reads the expected CLI version from package.json and asserts the pipeline files. Baseline tag v0.1.0 was pushed at afe0f04. RELEASING.md (operator guide, merged with the earlier draft) and PUBLISHING.md (tarball install) cross-link; README.md, AGENTS.md, and these state files describe the model. Also fixed `flutter build` seeding: scan_repo.py now seeds `flutter build apk|ios|web` from the platform folders, or `none`, because a bare `flutter build` fails.
+- half_done: none
+- blockers: none
+- exact_next: Do not invent work. Merge develop into main through a PR with a merge commit when a release is wanted. The first release is computed from commits after v0.1.0.
+- commits: see the squash commit of the CI/CD PR on develop
+
 ## 2026-12-09T01:41Z - cursor
 
 - did: Prepared the npm publish as @orolab/agent-handoff-kit. Removed private from package.json, set the license to MIT (owner's choice) and added LICENSE. README, AGENTS.md, PUBLISHING.md, and the CLI help list npx --yes @orolab/agent-handoff-kit as the primary install and keep the GitHub form as a secondary option. The release workflow tarball glob now matches the scoped tarball name orolab-agent-handoff-kit-<version>.tgz. The npm publish itself is still pending: the npm token was refused with 403 because it cannot bypass 2FA.
