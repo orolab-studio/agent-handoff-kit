@@ -14,7 +14,7 @@ The primary install comes from the npm registry and does not need git or a clone
 npx --yes @orolab/agent-handoff-kit --target ../my-app --idea "a shared grocery list for one household"
 ```
 
-From GitHub instead: `npx --yes github:orolab-studio/agent-handoff-kit --target ../my-app --idea "a shared grocery list for one household"`. That form needs git to be able to clone `github.com/orolab-studio/agent-handoff-kit`. There is no build step. Release steps are in [`PUBLISHING.md`](PUBLISHING.md).
+From GitHub instead: `npx --yes github:orolab-studio/agent-handoff-kit --target ../my-app --idea "a shared grocery list for one household"`. That form needs git to be able to clone `github.com/orolab-studio/agent-handoff-kit`. There is no build step. Release steps are in [`RELEASING.md`](RELEASING.md) (branch model, versioning, manual fallback, rollback) and [`PUBLISHING.md`](PUBLISHING.md).
 
 Add `--yes` in a script so npx does not ask before installing. `--force` replaces kit files that are already in the target. It still does not replace `AGENTS.md`: the original text stays, and the protocol is appended once.
 
