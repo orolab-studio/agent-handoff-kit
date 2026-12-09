@@ -495,10 +495,16 @@ command -v npm >/dev/null || fail "npm is required"
 node -e 'const major = Number(process.versions.node.split(".")[0]); if (!(major >= 18)) process.exit(1)' || fail "Node.js 18 or newer is required"
 pkg_version="$(node -p 'require(process.argv[1]).version' "$ROOT/package.json")"
 [[ "$(node "$ROOT/bin/cli.js" --version)" == "$pkg_version" ]] || fail "cli --version was not $pkg_version"
-node "$ROOT/bin/cli.js" --help | grep -q 'npx github:orolab-studio/agent-handoff-kit' || fail "cli --help does not show the npx command"
-node "$ROOT/bin/cli.js" --help | grep -q 'git ls-remote https://github.com/orolab-studio/agent-handoff-kit' || fail "cli --help missing the git access check"
-node "$ROOT/bin/cli.js" --help | grep -q -- '--patch-gitignore' || fail "cli --help missing --patch-gitignore"
+node "$ROOT/bin/cli.js" --help | grep -q '^ahk setup ' || fail "cli --help does not list setup"
+node "$ROOT/bin/cli.js" --help | grep -q '^ahk check ' || fail "cli --help does not list check"
+node "$ROOT/bin/cli.js" --help | grep -q 'In the agent chat, type /continue' || fail "cli --help does not name the agent command"
+node "$ROOT/bin/cli.js" setup --help | grep -q 'npx github:orolab-studio/agent-handoff-kit' || fail "setup --help does not show the npx command"
+node "$ROOT/bin/cli.js" setup --help | grep -q 'git ls-remote https://github.com/orolab-studio/agent-handoff-kit' || fail "setup --help missing the git access check"
+node "$ROOT/bin/cli.js" setup --help | grep -q -- '--patch-gitignore' || fail "setup --help missing --patch-gitignore"
+node "$ROOT/bin/cli.js" setup --help | grep -q -- '--tool' || fail "setup --help missing --tool"
 bash "$ROOT/install.sh" --help | grep -q -- '--chain-hooks' || fail "install.sh --help missing --chain-hooks"
+bash "$ROOT/install.sh" --help | grep -q -- '--tool' || fail "install.sh --help missing --tool"
+[[ "$(node -p 'Object.keys(require(process.argv[1]).bin).sort().join(",")' "$ROOT/package.json")" == "agent-handoff-kit,ahk" ]] || fail "package bins are not agent-handoff-kit and ahk"
 pack="$(mktemp -d)"; echo "{}" > "$pack/package.json"
 npm pack --pack-destination "$pack" --ignore-scripts --json > "$pack/pack.json"
 tgz="$(python3 - "$pack/pack.json" "$pack" <<'PY'
@@ -512,6 +518,13 @@ PY
 tar -tzf "$tgz" > "$pack/list.txt"
 for item in \
   package/bin/cli.js \
+  package/src/cli.js \
+  package/src/install-node.js \
+  package/src/select.js \
+  package/src/summary.js \
+  package/src/doctor.js \
+  package/templates/tools.txt \
+  package/scripts/check-continuity.sh \
   package/install.sh \
   package/package.json \
   package/AGENTS.md \
@@ -978,6 +991,30 @@ grep -q "left unchanged" /tmp/node-chain.txt || fail "node chain missing warning
 grep -q "config core.hooksPath .githooks" "$node_chain/docs/continuity/STATUS.md" || fail "node seed did not record hooks"
 [[ "$(git -C "$node_chain" config --get core.hooksPath)" == ".husky" ]] || fail "node chain changed hooksPath"
 pass "node fallback gitignore and chain"
+
+echo
+echo "=== ahk commands ==="
+node --test "$ROOT/test/cli.test.js" || fail "node --test test/cli.test.js failed"
+tool_dir="$(mktemp -d)"
+bash "$ROOT/install.sh" --target "$tool_dir" --tool cursor >/dev/null
+[[ -f "$tool_dir/.cursor/hooks.json" ]] || fail "--tool cursor did not install .cursor/hooks.json"
+[[ ! -e "$tool_dir/.claude" && ! -e "$tool_dir/CLAUDE.md" ]] || fail "--tool cursor installed Claude files"
+[[ -f "$tool_dir/AGENTS.md" && -f "$tool_dir/.agents/skills/continue/SKILL.md" ]] || fail "--tool cursor dropped shared files"
+bash "$tool_dir/scripts/check-continuity.sh" >/dev/null || fail "check failed for a cursor-only install"
+set +e
+bash "$ROOT/install.sh" --target "$(mktemp -d)" --tool vim >/dev/null 2>&1
+tool_code=$?
+set -e
+[[ "$tool_code" -eq 2 ]] || fail "unknown --tool exited $tool_code, expected 2"
+pack_dir="$(dirname "$tgz")"
+pack_base="$(basename "$tgz")"
+ahk_dir="$(mktemp -d)"
+(cd "$pack_dir" && npx --yes "./$pack_base" setup "$ahk_dir" --tool codex) | tee /tmp/ahk-setup.txt
+grep -q 'Next: in the agent chat, type /continue' /tmp/ahk-setup.txt || fail "npx setup did not end with the next step"
+[[ -f "$ahk_dir/templates/codex-hooks.json" && ! -e "$ahk_dir/.cursor" ]] || fail "npx setup --tool codex installed the wrong files"
+(cd "$pack_dir" && npx --yes -p "./$pack_base" ahk check "$ahk_dir") | grep -q 'continuity check ok' || fail "ahk check failed after npx setup"
+(cd "$pack_dir" && npx --yes -p "./$pack_base" ahk --help) | grep -q '^ahk setup ' || fail "the ahk bin did not print help"
+pass "ahk commands"
 
 echo
 echo "=== flutter repo via npm pack ==="

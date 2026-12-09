@@ -6,6 +6,7 @@ set -euo pipefail
 KIT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 TARGET=""
+TOOLS=""
 IDEA=""
 DRY=0
 RESEED=0
@@ -16,10 +17,13 @@ HOOKS_NOTE=""
 
 usage() {
   cat <<'EOF'
-usage: install.sh [--target DIR] [--idea TEXT] [--reseed] [--force]
+usage: install.sh [--target DIR] [--tool LIST] [--idea TEXT] [--reseed] [--force]
                   [--patch-gitignore] [--chain-hooks] [--dry-run]
 
   --target DIR        Project to install into. Default: current directory.
+  --tool LIST         Comma-separated tools to install files for: claude, cursor,
+                      codex. Default: all. AGENTS.md, .agents/, docs/continuity/
+                      and scripts/ are always installed.
   --idea TEXT         Raw product idea. Seeds a bootstrap task instead of a README scan.
   --reseed            Replace docs/continuity state files. Kit files are still kept
                       unless you also pass --force.
@@ -50,6 +54,10 @@ while [[ $# -gt 0 ]]; do
       IDEA="${2:-}"
       shift 2
       ;;
+    --tool)
+      TOOLS="${2:-}"
+      shift 2
+      ;;
     --reseed) RESEED=1; shift ;;
     --force) FORCE=1; shift ;;
     --patch-gitignore) PATCH_GITIGNORE=1; shift ;;
@@ -63,6 +71,19 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+if [[ -n "$TOOLS" ]]; then
+  TOOLS=",${TOOLS//[[:space:]]/},"
+  for name in ${TOOLS//,/ }; do
+    case "$name" in
+      claude|cursor|codex) ;;
+      *)
+        echo "error: unknown tool: $name (choose claude, cursor, codex)" >&2
+        exit 2
+        ;;
+    esac
+  done
+fi
 
 if [[ -z "$TARGET" ]]; then
   TARGET="$(pwd)"
@@ -122,6 +143,34 @@ load_items() {
     echo "error: templates/install-files.txt is empty" >&2
     exit 1
   fi
+}
+
+# Prints the tool an item belongs to (claude, cursor, codex) or nothing for
+# shared files. templates/tools.txt maps a path or a directory prefix (ends in /).
+item_tool() {
+  local rel="$1"
+  local file="$KIT/templates/tools.txt"
+  local tool path
+  [[ -f "$file" ]] || return 0
+  while read -r tool path || [[ -n "${tool:-}" ]]; do
+    [[ -z "${tool:-}" || "${tool:0:1}" == "#" ]] && continue
+    if [[ "$path" == */ ]]; then
+      if [[ "$rel" == "$path"* ]]; then
+        printf '%s\n' "$tool"
+        return 0
+      fi
+    elif [[ "$rel" == "$path" ]]; then
+      printf '%s\n' "$tool"
+      return 0
+    fi
+  done < "$file"
+  return 0
+}
+
+tool_selected() {
+  local tool
+  tool="$(item_tool "$1")"
+  [[ -z "$TOOLS" || -z "$tool" || "$TOOLS" == *",$tool,"* ]]
 }
 
 # Lexical normalizer. Intermediate directories do not need to exist, which
@@ -422,6 +471,7 @@ if [[ ! -f "$KIT/templates/symlinks.txt" ]]; then
 fi
 load_items
 for rel in "${ITEMS[@]}"; do
+  tool_selected "$rel" || continue
   copy_item "$rel"
 done
 merge_gitignore
