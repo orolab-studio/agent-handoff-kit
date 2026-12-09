@@ -2,6 +2,14 @@
 
 Newest entries go at the top. Do not rewrite older entries.
 
+## 2026-12-09T08:10Z - grok-bot
+
+- did: Added a PR template (T8, D11). `.github/PULL_REQUEST_TEMPLATE.md` has a required `Reference / Ticket`, a `Backlog link` to the `T<n>` task and any `D<n>` decision, `Summary`, `Acceptance`, optional `Screenshots / recordings (if any)` and `Evidence artifacts (if any)`, and a checklist. HTML comments carry the guidance. Setup installs it (both `scripts/install.sh` and the Node installer) and skips it when the repo already has a PR template under another name. AGENTS.md (End) and the reviewer role treat the ticket as required and the other two as optional. Tests in `test/cli.test.js`.
+- half_done: none
+- blockers: none
+- exact_next: Do not invent work. A develop to main PR releases the next minor version.
+- commits: see the feat PR on develop
+
 ## 2026-12-09T07:34Z - grok-bot
 
 - did: Gave the CLI the same shape as specs-driven-kit (T7, D10). `ahk` (and `agent-handoff-kit`) now has `setup`, `check`, `status`, and `doctor`. `setup` asks which tools to install for (Claude Code, Cursor, Codex), installs only their files (`--tool`, `templates/tools.txt`), prints "N created, M merged, K skipped (--verbose lists files)", runs a doctor, and ends with "Next: in the agent chat, type /continue". Bare `agent-handoff-kit --target DIR` and every old flag still mean `setup`. The code moved to `src/` (cli, install-node, select, summary, doctor). `check-continuity.sh` checks only the adapters that are present. Setup prunes the unedited files of unselected tools (prompt or `--exact`; `--no-prune`, `--dry-run`), writes `.agents/handoff-kit-manifest.json`, and appends local-state lines to `.gitignore` once. README, AGENTS.md, PUBLISHING.md, and the Vietnamese section follow the specs-driven-kit order. Added `test/cli.test.js`, `test/prune.test.js` and an "ahk commands" section in `scripts/test-install.sh`.

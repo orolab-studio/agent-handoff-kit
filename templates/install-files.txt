@@ -11,6 +11,7 @@
 AGENTS.md
 CLAUDE.md
 .github/workflows/continuity.yml
+.github/PULL_REQUEST_TEMPLATE.md
 .cursor/rules/continuity.mdc
 .agents/skills/continue/SKILL.md
 .agents/skills/handoff/SKILL.md

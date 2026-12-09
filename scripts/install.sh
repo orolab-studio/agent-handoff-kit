@@ -220,6 +220,31 @@ expected_symlink() {
   return 1
 }
 
+# Print the path of a PR template the target already has under another name
+# (GitHub reads any of these), so the kit does not add a second one.
+other_pr_template() {
+  # Names are compared exactly, so a case-insensitive file system does not
+  # mistake the kit's own file for another template.
+  local dir name entry
+  for dir in "" ".github/" "docs/"; do
+    [[ -d "$TARGET/$dir" ]] || continue
+    for name in pull_request_template.md PULL_REQUEST_TEMPLATE.md; do
+      [[ "$dir$name" == ".github/PULL_REQUEST_TEMPLATE.md" ]] && continue
+      for entry in "$TARGET/$dir"*; do
+        if [[ "${entry##*/}" == "$name" && -f "$entry" ]]; then
+          echo "$dir$name"
+          return 0
+        fi
+      done
+    done
+  done
+  if [[ -d "$TARGET/.github/PULL_REQUEST_TEMPLATE" ]]; then
+    echo ".github/PULL_REQUEST_TEMPLATE/"
+    return 0
+  fi
+  return 1
+}
+
 copy_item() {
   local rel="$1"
   local src="$KIT/$rel"
@@ -268,6 +293,11 @@ copy_item() {
   if [[ ! -e "$src" && ! -L "$src" ]]; then
     echo "error: kit is missing $rel" >&2
     exit 1
+  fi
+  local own_pr=""
+  if [[ "$rel" == ".github/PULL_REQUEST_TEMPLATE.md" ]] && own_pr="$(other_pr_template)"; then
+    echo "skip $rel (repo has its own PR template: $own_pr)"
+    return
   fi
   if [[ "$rel" == "AGENTS.md" && ( -f "$dest" ) ]]; then
     append_protocol "$dest" "$src"
