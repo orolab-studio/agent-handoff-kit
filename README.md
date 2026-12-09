@@ -1,108 +1,75 @@
-# Continuity kit
+# agent-handoff-kit
 
-A stack-agnostic starter for vibe-coding projects. The next coding agent — whichever one you open — reads the same protocol and the same project state, then does the next piece of work.
+Adds a continuity protocol to any repo: the next coding agent, whichever one you open, reads the same rules and the same project state, then does the next piece of work. Works with Claude Code, Cursor, and Codex. Node 18+.
 
 Maintained by Orolab ([orolab-studio](https://github.com/orolab-studio) on GitHub).
 
-The protocol is only in [`AGENTS.md`](AGENTS.md). That file is also what Codex reads, so there is no `.codex` folder. Claude Code gets [`CLAUDE.md`](CLAUDE.md) plus skill symlinks under `.claude/skills/`. Cursor (Grok Build) gets [`.cursor/rules/continuity.mdc`](.cursor/rules/continuity.mdc). Shared skills live in [`.agents/skills/`](.agents/skills/continue/SKILL.md). Living state is plain Markdown in [`docs/continuity/`](docs/continuity/README.md). Citations for what each supported tool auto-loads are in [`docs/SOURCES.md`](docs/SOURCES.md).
-
-## New idea
-
-The primary install comes from the npm registry and does not need git or a clone.
+## Install
 
 ```bash
-npx --yes @orolab/agent-handoff-kit@latest --target ../my-app --idea "a shared grocery list for one household"
+npx --yes @orolab/agent-handoff-kit@latest setup
 ```
 
 `@latest` matters: `pnpx` (`pnpm dlx`) caches packages for about a day, so a bare package name can run an old version. `@latest` forces a fresh one.
 
-From GitHub instead: `npx --yes github:orolab-studio/agent-handoff-kit --target ../my-app --idea "a shared grocery list for one household"`. That form needs git to be able to clone `github.com/orolab-studio/agent-handoff-kit`. There is no build step. Release steps are in [`RELEASING.md`](RELEASING.md) (branch model, versioning, manual fallback, rollback) and [`PUBLISHING.md`](PUBLISHING.md).
+Pick tools (↑/↓, Space, Enter). Then type `/continue` in the agent chat. Re-run to update; your files are kept. Without npm: `npx --yes github:orolab-studio/agent-handoff-kit setup`. Add `--yes` in a script so npx does not ask before installing.
 
-Add `--yes` in a script so npx does not ask before installing. `--force` replaces kit files that are already in the target. It still does not replace `AGENTS.md`: the original text stays, and the protocol is appended once.
-
-From a checkout you already have, the same installer is:
+Setup installs into the current directory. To install somewhere else, put the path last: `... setup ../my-app`. For a new product, add the idea:
 
 ```bash
-bash install.sh --target ../my-app --idea "a shared grocery list for one household"
+npx --yes @orolab/agent-handoff-kit@latest setup ../my-app --idea "a shared grocery list for one household"
 ```
 
-A packed tarball installs the same way. Use a relative path; npx treats an absolute `.tgz` path as a program to execute:
+Only the tools you pick get their files: Claude Code (`CLAUDE.md`, `.claude/`), Cursor (`.cursor/`), Codex (`templates/codex-hooks.json`). `AGENTS.md`, `.agents/`, `docs/continuity/`, and `scripts/` are always installed, so any tool that reads `AGENTS.md` works. Without a terminal, setup installs all three. Re-running with a smaller choice does not delete files that are already there.
 
-```bash
-npx --yes ./orolab-agent-handoff-kit-<version>.tgz --target ../my-app --idea "a shared grocery list for one household"
-```
+Setup scans the repo (README, manifests, recent commits) and writes `docs/continuity/`. Treat that scan as unverified; the first task says so. It never overwrites a file that exists. If `AGENTS.md` exists, your text stays and the protocol is appended once. If `CLAUDE.md` exists it is left alone and setup warns you: Claude Code ignores `AGENTS.md` until the first line of that file is `@AGENTS.md`. An existing `.gitignore` is not modified unless you pass `--patch-gitignore`; suggested lines are printed and written to `.gitignore.continuity`. `core.hooksPath` is set to `.githooks` only when it is empty.
 
-## If `npx github:...` exits 128
-
-`npx` clones the repository before this kit's code runs. When git cannot read the repository it exits 128, and the only text on screen may be npm's upgrade notice. There is nothing for the installer to catch.
-
-Check access:
-
-```bash
-git ls-remote https://github.com/orolab-studio/agent-handoff-kit
-```
-
-A successful listing means the GitHub form, `npx github:...`, can work. If that command fails, use one of these instead.
-
-Clone with the GitHub CLI (its credentials are separate from the git credential helper `npx` uses), then install:
-
-```bash
-gh repo clone orolab-studio/agent-handoff-kit
-bash install.sh --target ../my-app --idea "a shared grocery list for one household"
-```
-
-Or take the tarball from a GitHub release (every release has `orolab-agent-handoff-kit-<version>.tgz` attached, built by [`.github/workflows/release.yml`](.github/workflows/release.yml)), copy it across, and run `npx --yes ./orolab-agent-handoff-kit-<version>.tgz --target ../my-app`. Download steps are in [`PUBLISHING.md`](PUBLISHING.md).
-
-Then open `../my-app` in any agent and say `continue` or `làm tiếp`. The first task is to turn that sentence into a spec and a backlog. Product code waits until that task is done, unless you asked the agent to build in the same turn.
-
-To turn **this** checkout into the product instead of a new directory:
-
-```bash
-bash install.sh --reseed --idea "a shared grocery list for one household"
-```
-
-`--reseed` replaces the six state files. It does not replace `AGENTS.md`.
-
-## Existing project
-
-```bash
-npx --yes @orolab/agent-handoff-kit@latest --target /path/to/your/repo
-```
-
-From a checkout: `bash install.sh --target /path/to/your/repo`.
-
-The script copies kit files that are missing. It does not overwrite a file that is already there. If `AGENTS.md` exists, your text stays and the protocol is appended once. That append is the only change the installer makes to a file that already exists. If `CLAUDE.md` exists, it is left untouched and the script warns you: Claude Code will ignore `AGENTS.md` until the first line of that file is `@AGENTS.md`.
-
-If `.gitignore` is missing, the installer creates it from `templates/gitignore.txt`. If `.gitignore` already exists, it is not modified. The installer prints the suggested lines and writes them to `.gitignore.continuity` (a new file; an existing one is left alone). Pass `--patch-gitignore` when you want those lines appended to `.gitignore`.
-
-The installer scans the repo (README, manifests, recent commits) and writes `docs/continuity/`. Treat that scan as unverified. The first task says so.
-
-Run it again any time. A second run skips everything it already installed.
-
-```bash
-npx --yes @orolab/agent-handoff-kit@latest --dry-run --target .
-```
-
-`bin/cli.js` runs `bash install.sh` when bash is on `PATH`. Without bash, the same program copies the files with Node. Both paths skip existing files, append the protocol to an existing `AGENTS.md` only once, leave an existing `.gitignore` alone unless `--patch-gitignore` is set, and set `git config core.hooksPath .githooks` only when that setting is empty. Python 3 is still required to seed `docs/continuity/`.
-
-npm may unpack `.claude/skills`, `.claude/agents`, and `.cursor/agents` as ordinary files. The installer still writes those paths as symlinks into `.agents/`. npm also renames a packed `.gitignore` to `.npmignore`, so the patterns that would be suggested come from `templates/gitignore.txt`.
-
-A lone `curl` of `install.sh` is not enough: the script copies sibling files from the kit. Use the `npx` commands above, or clone https://github.com/orolab-studio/agent-handoff-kit and point `--target` at the project. You can also use GitHub **Use this template** on that repository to create a new repo that already contains the kit.
-
-## What you say to an agent
-
-`continue`, `làm tiếp`, `next`, and `keep going` mean: read the state, run the recorded build and tests, do the task in `docs/continuity/NOW.md`, and update the state before stopping.
-
-These do the same job when the tool has slash commands or skills:
-
-| Command | What it does |
+| Option | Use |
 | --- | --- |
-| `/continue` | Run the session protocol in `AGENTS.md` |
-| `/handoff` | Write the handoff and stop |
-| `/plan` | Update vision and backlog only |
-| `/bootstrap` | Turn a plain-language idea into the spec and backlog |
+| `--tool claude,cursor,codex` | Skip the tool question (CI, scripts). Only those tools' files are installed |
+| `--idea "text"` | Raw product idea. Seeds a bootstrap task instead of a README scan |
+| `--dir DIR` (or `--target DIR`) | Project to install into. A path as the last argument works too |
+| `--force` | Replace kit files that already exist. `AGENTS.md` is never replaced; the protocol is appended once |
+| `--reseed` | Replace the six `docs/continuity` state files |
+| `--patch-gitignore` | Append the kit patterns to an existing `.gitignore` |
+| `--chain-hooks` | When `core.hooksPath` is already set, add wrapper hooks that call `.githooks/*` without overwriting yours |
+| `--dry-run` | Print what would happen and write nothing |
+| `--verbose` | List every file |
 
-Skills live in `.agents/skills/` for Codex and Cursor / Grok Build. `.claude/skills/` symlinks there for Claude Code.
+The old flag form still works: `agent-handoff-kit --target ../my-app --idea "..."` is `setup`. `ahk` is the short name of the same program (`npm install -g @orolab/agent-handoff-kit` puts both on your PATH).
+
+From a checkout you already have: `bash install.sh --target ../my-app [--tool cursor] [--idea "..."]`. A packed tarball installs the same way. Use a relative path; npx treats an absolute `.tgz` path as a program to execute: `npx --yes ./orolab-agent-handoff-kit-<version>.tgz setup ../my-app`. To turn this checkout into the product instead of a new directory: `bash install.sh --reseed --idea "..."`.
+
+`bin/cli.js` runs `bash install.sh` when bash is on `PATH`. Without bash, the same program copies the files with Node. Both skip existing files. Python 3 is still required to seed `docs/continuity/`. npm may unpack `.claude/skills`, `.claude/agents`, and `.cursor/agents` as ordinary files; setup still writes those paths as symlinks into `.agents/`. A lone `curl` of `install.sh` is not enough, because the script copies sibling files from the kit. You can also use GitHub **Use this template** on the repository.
+
+### If `npx github:...` exits 128
+
+`npx` clones the repository before this kit's code runs. When git cannot read the repository it exits 128, and the only text on screen may be npm's upgrade notice. There is nothing for setup to catch. Check access with `git ls-remote https://github.com/orolab-studio/agent-handoff-kit`. If that fails, use the npm form above, clone with the GitHub CLI (`gh repo clone orolab-studio/agent-handoff-kit`, then `bash install.sh --target ../my-app`), or take the tarball from a GitHub release (every release has `orolab-agent-handoff-kit-<version>.tgz` attached). Download steps are in [`PUBLISHING.md`](PUBLISHING.md).
+
+## Commands
+
+| Command | What for |
+| --- | --- |
+| `/continue` | Run the session protocol in `AGENTS.md`: read the state, run build and tests, do the task in `NOW.md`, update the state. `continue`, `làm tiếp`, `next`, and `keep going` mean the same |
+| `/bootstrap` | Turn a plain-language idea into the spec and backlog |
+| `/plan` | Update vision and backlog only |
+| `/handoff` | Write the handoff and stop |
+| `/roles` | Hand a step to the planner, implementer, tester, reviewer, debugger, or handoff role |
+| `ahk setup` | Install or update the kit, then check your tools |
+| `ahk check` | Continuity checks from a terminal (`bash scripts/check-continuity.sh`) |
+| `ahk status` | Phase, health, and next task |
+| `ahk doctor` | Check bash, Python 3, git, the hooks path, and the CLI of each tool |
+
+Skills live in `.agents/skills/` for Codex and Cursor. `.claude/skills/` symlinks there for Claude Code. A tool that loads no skills can paste the line in [Any chat that loads nothing](#any-chat-that-loads-nothing).
+
+## A session end to end
+
+1. Terminal: `npx --yes @orolab/agent-handoff-kit@latest setup`. Pick your tools. The output ends with the next step.
+2. Chat: `/continue`. With a new idea, setup was run with `--idea` and the first task turns it into a spec and a backlog. Product code waits until that task is done.
+3. The agent reads `STATUS.md`, `NOW.md`, `BACKLOG.md`, and the newest handoff, runs the recorded build, test, and lint commands, and does the one task `NOW.md` names.
+4. Chat: `/handoff` (or the agent does it on stop). It records what changed and the exact next step, and moves `NOW.md` to the next task.
+5. Terminal: `ahk check`. The checks fail when `NOW.md` and the backlog disagree, or a skill link breaks.
+6. Open any other agent in the same repo and type `/continue`. It starts from the state on disk, not from chat memory.
 
 ## Tools this kit installs for
 
@@ -190,29 +157,16 @@ Read AGENTS.md and follow it. Then read docs/continuity/STATUS.md and docs/conti
 Selection is in `AGENTS.md`: a `doing` task wins; otherwise the lowest `priority` among `ready` tasks; ties go to the smaller task number.
 
 ```bash
-bash scripts/check-continuity.sh
-bash scripts/test-install.sh
+ahk check                          # or: npx --yes @orolab/agent-handoff-kit@latest check
+bash scripts/check-continuity.sh   # the same check, no Node needed
+bash scripts/test-install.sh       # kit repository only
 ```
 
-The check fails if the protocol shows up outside `AGENTS.md`, if a pointer drops the shared paragraph, if a skill symlink breaks, if a removed tool adapter is present, or if `NOW.md` disagrees with the backlog. It warns when a diff changes other files and does not touch `docs/continuity/`. `--strict` turns that warning into a failure.
+`ahk check` runs the first script inside a project (`--strict` and `--git-range RANGE` pass through). A project installed with `--tool` keeps only the adapters it chose, and the check covers the ones that are present. The check fails if the protocol shows up outside `AGENTS.md`, if a pointer drops the shared paragraph, if a skill symlink breaks, if a removed tool adapter is present, or if `NOW.md` disagrees with the backlog. It warns when a diff changes other files and does not touch `docs/continuity/`. `--strict` turns that warning into a failure.
 
 `.github/workflows/continuity.yml` is what the installer copies into a product repo. It runs `scripts/check-continuity.sh` and, when a diff is available, `scripts/lint.sh` on the changed files only. It does not run `scripts/test-install.sh` and it does not lint the whole tree. The kit's own install tests and full lint live in `.github/workflows/kit-selftest.yml`, which the installer does not copy. `scripts/test-install.sh` stays in this repository for that workflow and is not copied either.
 
 `scripts/secret-scan.sh` ignores a line that contains `secret-scan:allow` and skips paths listed in `.secretscanignore` in the current directory (one fnmatch pattern per line, `#` comments allowed). The pre-commit hook runs that scan on staged files.
-
-## Contributing and releases
-
-This repository uses two long-lived branches. `develop` is the default branch and where day-to-day work lands. `main` is the released state.
-
-```text
-feature branch --PR--> develop --PR (merge commit)--> main --auto--> npm + GitHub Release
-```
-
-- Branch from `develop` and open pull requests with `--base develop` (`gh pr create --base develop`). CI on the PR runs the self-test, the continuity check, lint, actionlint, and a Conventional Commits check on the PR title. Merge with **squash**, so the PR title becomes the commit that picks the version.
-- Commits and PR titles must follow [Conventional Commits](https://www.conventionalcommits.org/): `feat:` bumps the minor version, `fix:` and `perf:` bump the patch version, a `!` or a `BREAKING CHANGE:` footer bumps the major version. `docs:`, `chore:`, `ci:`, `test:`, `refactor:`, and `style:` do not release. The `.githooks/commit-msg` hook enforces the format locally.
-- To release, open a PR from `develop` into `main` and merge it with a **merge commit** (not squash, so each conventional commit counts). A `release-preview` check on that PR prints the version that would be published.
-- A push to `main` runs [`release.yml`](.github/workflows/release.yml): the self-test and continuity gates, then semantic-release, which updates `package.json` and `CHANGELOG.md`, tags `vX.Y.Z`, publishes `@orolab/agent-handoff-kit` to npm with provenance, and creates a GitHub Release with the tarball attached. The workflow then merges `main` back into `develop`, so the version bump and changelog are on both branches.
-- Do not push to `main` by hand and do not run `npm publish` locally. Details, secrets, and recovery steps are in [`RELEASING.md`](RELEASING.md); installing a release tarball without git is in [`PUBLISHING.md`](PUBLISHING.md).
 
 ## File tree
 
@@ -222,7 +176,13 @@ RELEASING.md              branch model, versioning, release pipeline, fallback, 
 PUBLISHING.md             install a release tarball without git
 .releaserc.json           semantic-release configuration
 CHANGELOG.md              written by the release pipeline (do not edit)
-bin/cli.js                npx entry; runs install.sh when bash exists
+bin/cli.js                package bin (agent-handoff-kit and ahk); calls src/cli.js
+src/cli.js                setup, check, status, doctor
+src/install-node.js       Node installer used when bash is missing
+src/select.js             arrow-key tool prompt
+src/summary.js            "N created, M merged, K skipped" summary
+src/doctor.js             bash, Python, git, hooks path, tool CLIs
+test/cli.test.js          node --test for the commands
 AGENTS.md                 canonical protocol, also what Codex reads
 CLAUDE.md                 @AGENTS.md import + pointer
 .claude/settings.json     Claude Code hooks
@@ -245,20 +205,33 @@ docs/SOURCES.md
 templates/adapter-pointer.md
 templates/codex-hooks.json
 templates/install-files.txt
+templates/tools.txt       which tool each file belongs to (for --tool)
 templates/symlinks.txt
 templates/gitignore.txt
 scripts/{install,check-continuity,test-install,scan_repo,seed_state,select_next,quality,lint,format,test,secret-scan}.sh|.py
 ```
 
+## Maintainers
+
+- Work on `develop`; merging `develop` into `main` releases to npm (`fix:` patch, `feat:` minor, `!`/`BREAKING CHANGE` major; `docs:`/`chore:` alone release nothing).
+- Open pull requests with `--base develop` and a [Conventional Commits](https://www.conventionalcommits.org/) title. Squash-merge them into `develop`. Release with a PR from `develop` into `main` and a merge commit; the `release-preview` check on it prints the version that would be published.
+- Repo secret `NPM_TOKEN`: an npm granular token with read and write on the `@orolab` scope.
+- Protect `main` and `develop` (PR + `kit-selftest` check); let GitHub Actions push to both so the release commit and back-merge go through. Do not push to `main` or run `npm publish` by hand.
+- Full release steps, manual fallback, rollback, and token rotation: [RELEASING.md](RELEASING.md). Installing a release tarball without git: [PUBLISHING.md](PUBLISHING.md).
+- Tests: `bash scripts/lint.sh && bash scripts/test-install.sh` (includes `node --test test/cli.test.js`).
+
 ## Tiếng Việt
 
 Bộ kit này để agent nào mở repo cũng tiếp tục được việc, không cần giải thích lại.
 
-- Lấy kit: `npx --yes @orolab/agent-handoff-kit@latest --target <thư-mục>` (từ npm). Cách khác từ GitHub: `npx --yes github:orolab-studio/agent-handoff-kit --target <thư-mục>`. Nếu lệnh thoát 128, git chưa đọc được repo (npx dừng trước khi kit chạy). Kiểm tra bằng `git ls-remote https://github.com/orolab-studio/agent-handoff-kit`. Cách khác: `gh repo clone orolab-studio/agent-handoff-kit` rồi `bash install.sh`, hoặc `npx --yes ./orolab-agent-handoff-kit-<version>.tgz`. Xem `PUBLISHING.md`.
-- Ý tưởng mới: `npx --yes @orolab/agent-handoff-kit@latest --target ../du-an --idea "ý tưởng bằng lời thường"`
-- Cách khác, sau khi clone: `bash install.sh --target ../du-an`
-- Repo có sẵn: `npx --yes @orolab/agent-handoff-kit@latest --target .` — không ghi đè file đã tồn tại. `.gitignore` có sẵn không bị sửa trừ khi có `--patch-gitignore` (gợi ý nằm ở `.gitignore.continuity`). `core.hooksPath` đã có thì được giữ nguyên và in lệnh bật hoặc `--chain-hooks`.
-- Trong agent, gõ `làm tiếp` hoặc `continue`
+- Cài: `npx --yes @orolab/agent-handoff-kit@latest setup` (từ npm). Chọn tool bằng ↑/↓, Space, Enter; kit chỉ cài file của tool bạn chọn. Cuối cùng gõ `/continue` trong agent. Cài vào thư mục khác: `... setup ../du-an`. Thêm `@latest` vì `pnpx` cache gói khoảng một ngày.
+- Ý tưởng mới: `npx --yes @orolab/agent-handoff-kit@latest setup ../du-an --idea "ý tưởng bằng lời thường"`
+- Repo có sẵn: `npx --yes @orolab/agent-handoff-kit@latest setup` — không ghi đè file đã tồn tại. `.gitignore` có sẵn không bị sửa trừ khi có `--patch-gitignore` (gợi ý nằm ở `.gitignore.continuity`). `core.hooksPath` đã có thì được giữ nguyên và in lệnh bật hoặc `--chain-hooks`.
+- Bỏ qua câu hỏi (CI, script): `--tool claude,cursor,codex`. Xem trước không ghi: `--dry-run`. Liệt kê từng file: `--verbose`.
+- Dạng cờ cũ vẫn chạy: `npx --yes @orolab/agent-handoff-kit@latest --target <thư-mục>` giống `setup <thư-mục>`. `ahk` là tên ngắn của cùng chương trình.
+- Kiểm tra: `ahk check` (hoặc `bash scripts/check-continuity.sh`), xem trạng thái: `ahk status`, kiểm tra máy: `ahk doctor`.
+- Cách khác từ GitHub: `npx --yes github:orolab-studio/agent-handoff-kit setup`. Nếu lệnh thoát 128, git chưa đọc được repo (npx dừng trước khi kit chạy). Kiểm tra bằng `git ls-remote https://github.com/orolab-studio/agent-handoff-kit`. Cách khác: `gh repo clone orolab-studio/agent-handoff-kit` rồi `bash install.sh --target <thư-mục>`, hoặc `npx --yes ./orolab-agent-handoff-kit-<version>.tgz setup <thư-mục>`. Xem `PUBLISHING.md`.
+- Trong agent, gõ `/continue`, `làm tiếp` hoặc `continue`
 - Tool không tự đọc file thì dán: `Read AGENTS.md and follow it. Then read docs/continuity/STATUS.md and docs/continuity/NOW.md and do that task.`
 
 Quy tắc nằm ở `AGENTS.md`. Claude Code dùng `CLAUDE.md`, `.claude/settings.json`, và symlink trong `.claude/skills/` với `.claude/agents/`. Cursor (Grok Build) dùng `.cursor/rules/`, `.cursor/hooks.json`, và `.cursor/agents/`. Codex đọc `AGENTS.md`; hook của Codex là file mẫu `templates/codex-hooks.json`, không có thư mục `.codex` trong kit. Skill và hook dùng chung nằm ở `.agents/`.

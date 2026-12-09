@@ -2,6 +2,14 @@
 
 Newest entries go at the top. Do not rewrite older entries.
 
+## 2026-12-09T07:34Z - grok-bot
+
+- did: Gave the CLI the same shape as specs-driven-kit (T7, D10). `ahk` (and `agent-handoff-kit`) now has `setup`, `check`, `status`, and `doctor`. `setup` asks which tools to install for (Claude Code, Cursor, Codex), installs only their files (`--tool`, `templates/tools.txt`), prints "N created, M merged, K skipped (--verbose lists files)", runs a doctor, and ends with "Next: in the agent chat, type /continue". Bare `agent-handoff-kit --target DIR` and every old flag still mean `setup`. The code moved to `src/` (cli, install-node, select, summary, doctor). `check-continuity.sh` checks only the adapters that are present. README, AGENTS.md, PUBLISHING.md, and the Vietnamese section follow the specs-driven-kit order. Added `test/cli.test.js` and an "ahk commands" section in `scripts/test-install.sh`.
+- half_done: none
+- blockers: none
+- exact_next: Do not invent work. A develop to main PR releases the next minor version.
+- commits: see the feat PR on develop
+
 ## 2026-12-09T06:50Z - cursor
 
 - did: Added the CI/CD pipeline for the develop/main branch model (T6, D9). `release.yml` now runs on pushes to `main`: selftest and continuity gates, semantic-release (`.releaserc.json`, Node 24, devDependencies pinned in package-lock.json) with npm provenance, tag, CHANGELOG.md, GitHub Release with the npm pack tarball, then a merge of main back into develop. `release-preview.yml` dry-runs the next version on PRs into main. `kit-selftest.yml` runs on PRs into develop and main, adds actionlint and a PR-title check, and is reusable. `continuity.yml` gained workflow_call. test-install.sh reads the expected CLI version from package.json and asserts the pipeline files. Baseline tag v0.1.0 was pushed at afe0f04. RELEASING.md (operator guide, merged with the earlier draft) and PUBLISHING.md (tarball install) cross-link; README.md, AGENTS.md, and these state files describe the model. Also fixed `flutter build` seeding: scan_repo.py now seeds `flutter build apk|ios|web` from the platform folders, or `none`, because a bare `flutter build` fails.

@@ -98,7 +98,7 @@ Pick `X.Y.Z` by the table above. Then merge `main` into `develop` (directly or t
 ```bash
 npm view @orolab/agent-handoff-kit version dist-tags
 npm view @orolab/agent-handoff-kit@X.Y.Z dist.tarball
-npx --yes @orolab/agent-handoff-kit@X.Y.Z --help
+npx --yes @orolab/agent-handoff-kit@X.Y.Z --version
 gh release view vX.Y.Z --repo orolab-studio/agent-handoff-kit
 git ls-remote --tags origin vX.Y.Z
 ```
