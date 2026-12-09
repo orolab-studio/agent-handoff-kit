@@ -138,6 +138,21 @@ def is_flutter_pubspec(text: str) -> bool:
     return re.search(r"(?m)^[ \t]*sdk:[ \t]*flutter[ \t]*(?:#.*)?$", text) is not None
 
 
+def flutter_build_command(root: Path) -> str:
+    """A bare `flutter build` exits with "Missing subcommand", so pick a real target.
+
+    Prefer the platform folders the project actually has. With none of them there
+    is nothing to build, and the seed says so instead of recording a broken command.
+    """
+    if (root / "android").is_dir():
+        return "flutter build apk"
+    if (root / "ios").is_dir():
+        return "flutter build ios --no-codesign"
+    if (root / "web").is_dir():
+        return "flutter build web"
+    return "none"
+
+
 def dart_commands(root: Path) -> dict | None:
     path = root / "pubspec.yaml"
     if not path.is_file():
@@ -145,7 +160,7 @@ def dart_commands(root: Path) -> dict | None:
     text = _manifest_text(path)
     if is_flutter_pubspec(text):
         return {
-            "build": "flutter build",
+            "build": flutter_build_command(root),
             "test": "flutter test",
             "lint": "flutter analyze",
             "format": "dart format",

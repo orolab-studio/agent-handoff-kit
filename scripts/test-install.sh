@@ -499,7 +499,7 @@ node "$ROOT/bin/cli.js" --help | grep -q 'npx github:orolab-studio/agent-handoff
 node "$ROOT/bin/cli.js" --help | grep -q 'git ls-remote https://github.com/orolab-studio/agent-handoff-kit' || fail "cli --help missing the git access check"
 node "$ROOT/bin/cli.js" --help | grep -q -- '--patch-gitignore' || fail "cli --help missing --patch-gitignore"
 bash "$ROOT/install.sh" --help | grep -q -- '--chain-hooks' || fail "install.sh --help missing --chain-hooks"
-pack="$(mktemp -d)"
+pack="$(mktemp -d)"; echo "{}" > "$pack/package.json"
 npm pack --pack-destination "$pack" --ignore-scripts --json > "$pack/pack.json"
 tgz="$(python3 - "$pack/pack.json" "$pack" <<'PY'
 import json, os, sys

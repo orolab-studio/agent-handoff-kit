@@ -22,7 +22,7 @@ Selection rule lives in AGENTS.md. Lower priority runs first. A `doing` task bea
 ### T5 - Fix the Flutter trial install bugs
 - status: done
 - priority: 50
-- acceptance: Installing into a Flutter repo detects `flutter build`, `flutter test`, and `flutter analyze`. An existing `.gitignore` is not modified unless `--patch-gitignore` is set. A preset `core.hooksPath` is left in place, the enable command is printed and recorded, and `--chain-hooks` adds only missing wrappers. The workflow copied into a product repo runs continuity checks and does not run `scripts/test-install.sh`. The AWS example key is not stored contiguously, and `bash scripts/test-install.sh` passes.
+- acceptance: Installing into a Flutter repo detects a `flutter build <target>` (apk, ios, or web by platform folder), `flutter test`, and `flutter analyze`. An existing `.gitignore` is not modified unless `--patch-gitignore` is set. A preset `core.hooksPath` is left in place, the enable command is printed and recorded, and `--chain-hooks` adds only missing wrappers. The workflow copied into a product repo runs continuity checks and does not run `scripts/test-install.sh`. The AWS example key is not stored contiguously, and `bash scripts/test-install.sh` passes.
 
 ### T4 - Add an npx installer
 - status: done
