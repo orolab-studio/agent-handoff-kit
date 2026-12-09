@@ -1,6 +1,6 @@
 # Publishing
 
-The package stays `"private": true`. CI does not publish it to the npm registry. The owner publishes by hand when they choose to.
+The package is set up to publish to the npm registry as `@orolab/agent-handoff-kit` with public access. CI does not publish it. The owner publishes by hand.
 
 ## GitHub release tarball
 
@@ -22,14 +22,19 @@ Use a relative path. `npx` treats an absolute `.tgz` path as a program to execut
 
 `gh repo clone orolab-studio/agent-handoff-kit` then `bash install.sh --target <dir>` is the other fallback. `gh` uses GitHub credentials, which can exist when the git credential helper `npx` uses does not.
 
-## npm registry, later
+## npm registry
 
-When the owner wants the package on npm:
+The npm package name is `@orolab/agent-handoff-kit`, and the license is MIT (see `LICENSE`). Once it is published, the primary install is:
 
-1. Remove `"private": true` from `package.json`.
-2. Set `"license"` to the license the owner chooses. It is `UNLICENSED` today.
-3. From a clean checkout of the release commit, run `npm publish`. That needs an npm account that can publish the package name.
-4. Update `README.md` and `AGENTS.md` so the primary install line matches what was published.
-5. Do not add a workflow that publishes on tag. Publishing stays a manual step.
+```bash
+npx --yes @orolab/agent-handoff-kit --target <dir>
+```
 
-Until that publish, `npx github:orolab-studio/agent-handoff-kit` remains the primary command, and it needs git to be able to clone this repository.
+To publish a new version by hand:
+
+1. Bump `version` in `package.json`.
+2. From a clean checkout of that commit, run `npm publish --access public`. The name is scoped, so public access is required; `publishConfig.access` in `package.json` sets it.
+3. Update `README.md` and `AGENTS.md` if the install line changes.
+4. Do not add a workflow that publishes on tag. Publishing stays a manual step.
+
+The GitHub form, `npx --yes github:orolab-studio/agent-handoff-kit`, still works as a secondary option. It needs git to be able to clone this repository.

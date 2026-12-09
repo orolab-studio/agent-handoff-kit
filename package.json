@@ -1,8 +1,7 @@
 {
-  "name": "agent-handoff-kit",
+  "name": "@orolab/agent-handoff-kit",
   "version": "0.1.0",
-  "private": true,
-  "description": "Install the continuity kit from GitHub. This package is not published to the npm registry.",
+  "description": "Install the continuity kit: shared agent protocol and project state so the next coding agent can continue the work.",
   "bin": {
     "agent-handoff-kit": "bin/cli.js"
   },
@@ -31,5 +30,12 @@
     "type": "git",
     "url": "git+https://github.com/orolab-studio/agent-handoff-kit.git"
   },
-  "license": "UNLICENSED"
+  "license": "MIT",
+  "homepage": "https://github.com/orolab-studio/agent-handoff-kit#readme",
+  "bugs": {
+    "url": "https://github.com/orolab-studio/agent-handoff-kit/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
 }

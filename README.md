@@ -8,11 +8,13 @@ The protocol is only in [`AGENTS.md`](AGENTS.md). That file is also what Codex r
 
 ## New idea
 
-The primary install does not need a clone. The repository is public, and `package.json` stays `"private": true`, so nothing is on the npm registry yet. `npx` installs from GitHub, so git must be able to clone `github.com/orolab-studio/agent-handoff-kit` (an HTTPS credential helper or an SSH key). There is no build step. Publishing later is a manual step in [`PUBLISHING.md`](PUBLISHING.md).
+The primary install comes from the npm registry and does not need git or a clone.
 
 ```bash
-npx github:orolab-studio/agent-handoff-kit --target ../my-app --idea "a shared grocery list for one household"
+npx --yes @orolab/agent-handoff-kit --target ../my-app --idea "a shared grocery list for one household"
 ```
+
+From GitHub instead: `npx --yes github:orolab-studio/agent-handoff-kit --target ../my-app --idea "a shared grocery list for one household"`. That form needs git to be able to clone `github.com/orolab-studio/agent-handoff-kit`. There is no build step. Release steps are in [`PUBLISHING.md`](PUBLISHING.md).
 
 Add `--yes` in a script so npx does not ask before installing. `--force` replaces kit files that are already in the target. It still does not replace `AGENTS.md`: the original text stays, and the protocol is appended once.
 
@@ -38,7 +40,7 @@ Check access:
 git ls-remote https://github.com/orolab-studio/agent-handoff-kit
 ```
 
-A successful listing means the primary `npx github:...` command can work. If that command fails, use one of these instead.
+A successful listing means the GitHub form, `npx github:...`, can work. If that command fails, use one of these instead.
 
 Clone with the GitHub CLI (its credentials are separate from the git credential helper `npx` uses), then install:
 
@@ -62,7 +64,7 @@ bash install.sh --reseed --idea "a shared grocery list for one household"
 ## Existing project
 
 ```bash
-npx github:orolab-studio/agent-handoff-kit --target /path/to/your/repo
+npx --yes @orolab/agent-handoff-kit --target /path/to/your/repo
 ```
 
 From a checkout: `bash install.sh --target /path/to/your/repo`.
@@ -76,14 +78,14 @@ The installer scans the repo (README, manifests, recent commits) and writes `doc
 Run it again any time. A second run skips everything it already installed.
 
 ```bash
-npx github:orolab-studio/agent-handoff-kit --dry-run --target .
+npx --yes @orolab/agent-handoff-kit --dry-run --target .
 ```
 
 `bin/cli.js` runs `bash install.sh` when bash is on `PATH`. Without bash, the same program copies the files with Node. Both paths skip existing files, append the protocol to an existing `AGENTS.md` only once, leave an existing `.gitignore` alone unless `--patch-gitignore` is set, and set `git config core.hooksPath .githooks` only when that setting is empty. Python 3 is still required to seed `docs/continuity/`.
 
 npm may unpack `.claude/skills`, `.claude/agents`, and `.cursor/agents` as ordinary files. The installer still writes those paths as symlinks into `.agents/`. npm also renames a packed `.gitignore` to `.npmignore`, so the patterns that would be suggested come from `templates/gitignore.txt`.
 
-A lone `curl` of `install.sh` is not enough: the script copies sibling files from the kit. Use the `npx github:...` command above, or clone https://github.com/orolab-studio/agent-handoff-kit and point `--target` at the project. You can also use GitHub **Use this template** on that repository to create a new repo that already contains the kit.
+A lone `curl` of `install.sh` is not enough: the script copies sibling files from the kit. Use the `npx` commands above, or clone https://github.com/orolab-studio/agent-handoff-kit and point `--target` at the project. You can also use GitHub **Use this template** on that repository to create a new repo that already contains the kit.
 
 ## What you say to an agent
 
@@ -199,8 +201,8 @@ The check fails if the protocol shows up outside `AGENTS.md`, if a pointer drops
 ## File tree
 
 ```text
-package.json              npx metadata; private until the owner publishes
-PUBLISHING.md             release tarball and the later manual npm publish
+package.json              npm package metadata (@orolab/agent-handoff-kit)
+PUBLISHING.md             release tarball and the manual npm publish
 bin/cli.js                npx entry; runs install.sh when bash exists
 AGENTS.md                 canonical protocol, also what Codex reads
 CLAUDE.md                 @AGENTS.md import + pointer
@@ -233,10 +235,10 @@ scripts/{install,check-continuity,test-install,scan_repo,seed_state,select_next,
 
 Bộ kit này để agent nào mở repo cũng tiếp tục được việc, không cần giải thích lại.
 
-- Lấy kit: `npx github:orolab-studio/agent-handoff-kit --target <thư-mục>`. Repo public trên GitHub, package vẫn `private: true`. Nếu lệnh thoát 128, git chưa đọc được repo (npx dừng trước khi kit chạy). Kiểm tra bằng `git ls-remote https://github.com/orolab-studio/agent-handoff-kit`. Cách khác: `gh repo clone orolab-studio/agent-handoff-kit` rồi `bash install.sh`, hoặc `npx --yes ./agent-handoff-kit-0.1.0.tgz`. Xem `PUBLISHING.md`.
-- Ý tưởng mới: `npx github:orolab-studio/agent-handoff-kit --target ../du-an --idea "ý tưởng bằng lời thường"`
+- Lấy kit: `npx --yes @orolab/agent-handoff-kit --target <thư-mục>` (từ npm). Cách khác từ GitHub: `npx --yes github:orolab-studio/agent-handoff-kit --target <thư-mục>`. Nếu lệnh thoát 128, git chưa đọc được repo (npx dừng trước khi kit chạy). Kiểm tra bằng `git ls-remote https://github.com/orolab-studio/agent-handoff-kit`. Cách khác: `gh repo clone orolab-studio/agent-handoff-kit` rồi `bash install.sh`, hoặc `npx --yes ./agent-handoff-kit-0.1.0.tgz`. Xem `PUBLISHING.md`.
+- Ý tưởng mới: `npx --yes @orolab/agent-handoff-kit --target ../du-an --idea "ý tưởng bằng lời thường"`
 - Cách khác, sau khi clone: `bash install.sh --target ../du-an`
-- Repo có sẵn: `npx github:orolab-studio/agent-handoff-kit --target .` — không ghi đè file đã tồn tại. `.gitignore` có sẵn không bị sửa trừ khi có `--patch-gitignore` (gợi ý nằm ở `.gitignore.continuity`). `core.hooksPath` đã có thì được giữ nguyên và in lệnh bật hoặc `--chain-hooks`.
+- Repo có sẵn: `npx --yes @orolab/agent-handoff-kit --target .` — không ghi đè file đã tồn tại. `.gitignore` có sẵn không bị sửa trừ khi có `--patch-gitignore` (gợi ý nằm ở `.gitignore.continuity`). `core.hooksPath` đã có thì được giữ nguyên và in lệnh bật hoặc `--chain-hooks`.
 - Trong agent, gõ `làm tiếp` hoặc `continue`
 - Tool không tự đọc file thì dán: `Read AGENTS.md and follow it. Then read docs/continuity/STATUS.md and docs/continuity/NOW.md and do that task.`
 

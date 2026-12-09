@@ -127,10 +127,10 @@ Roles live once in `.agents/agents/` (planner, implementer, tester, reviewer, de
 Primary install, without cloning:
 
 ```bash
-npx github:orolab-studio/agent-handoff-kit --target <dir> [--idea "text"] [--force]
+npx --yes @orolab/agent-handoff-kit --target <dir> [--idea "text"] [--force]
 ```
 
-The GitHub repository is public, and `package.json` stays `"private": true` (nothing is on the npm registry until the owner publishes it; see `PUBLISHING.md`). `npx` clones with git before this kit's code runs. If those credentials cannot read the repository, git exits 128 and the only text you see may be npm's upgrade notice.
+From GitHub instead: `npx --yes github:orolab-studio/agent-handoff-kit --target <dir>`. That form needs git to be able to clone the repository. If git cannot read it, git exits 128 and the only text you see may be npm's upgrade notice.
 
 Check access:
 

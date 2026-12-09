@@ -42,12 +42,15 @@ sentinel is missing. An existing .gitignore is left untouched unless
 git setting is empty. If it is already set, this prints the command to switch
 or to chain hooks.
 
-Without cloning, from a machine that can git-read the repository:
+Without cloning, from the npm registry:
+
+  npx --yes @orolab/agent-handoff-kit --target <dir> [--idea "text"] [--force]
+
+From GitHub instead:
 
   npx github:orolab-studio/agent-handoff-kit --target <dir> [--idea "text"] [--force]
 
-Add --yes in a script so npx does not ask first. The package is private and
-is not on the npm registry (see PUBLISHING.md). There is no build step.
+There is no build step.
 
 If npx exits 128, git could not read the repository. This program
 has not started, so the only text may be npm's upgrade notice. Check with:

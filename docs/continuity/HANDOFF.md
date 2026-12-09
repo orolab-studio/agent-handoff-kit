@@ -2,6 +2,14 @@
 
 Newest entries go at the top. Do not rewrite older entries.
 
+## 2026-12-09T01:41Z - cursor
+
+- did: Prepared the npm publish as @orolab/agent-handoff-kit. Removed private from package.json, set the license to MIT (owner's choice) and added LICENSE. README, AGENTS.md, PUBLISHING.md, and the CLI help list npx --yes @orolab/agent-handoff-kit as the primary install and keep the GitHub form as a secondary option. The release workflow tarball glob now matches the scoped tarball name orolab-agent-handoff-kit-<version>.tgz. The npm publish itself is still pending: the npm token was refused with 403 because it cannot bypass 2FA.
+- half_done: npm publish of @orolab/agent-handoff-kit 0.1.0
+- blockers: npm token needs "Bypass 2FA" enabled, or the owner publishes with 2FA.
+- exact_next: Publish @orolab/agent-handoff-kit 0.1.0 once an npm token that can bypass 2FA is available, then verify with npm view and npx --yes @orolab/agent-handoff-kit --help.
+- commits: pending
+
 ## 2026-12-09T00:38Z - cursor
 
 - did: Fixed the Flutter trial install bugs (T5). Root manifests now include pubspec.yaml (Flutter vs Dart), Gemfile, Gradle/Maven, .NET projects, and Package.swift. Lint, format, scripts/test.sh, and pre-push skip missing Dart/Flutter tools. An existing .gitignore is not modified unless --patch-gitignore; suggestions go to .gitignore.continuity. A preset core.hooksPath is warned with the enable command, recorded in seeded STATUS and HANDOFF, and --chain-hooks adds only missing wrappers. Product repos get a continuity workflow that does not run the kit self-test. The self-test, release tarball workflow, and scripts/test-install.sh stay out of the install manifest. The AWS example key is built at runtime, and secret-scan honors secret-scan:allow and .secretscanignore. README, AGENTS.md, and PUBLISHING.md document the npx exit 128 fallbacks. package.json stays private.
