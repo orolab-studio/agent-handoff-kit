@@ -39,14 +39,21 @@ jobs:
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
           set -o pipefail
-          npx semantic-release --dry-run --no-ci --branches "$HEAD_REF" | tee preview.log
+          # On a pull_request event semantic-release sees the branch refs/pull/N/merge and
+          # skips the analysis. Present the run as a push to the PR head branch instead.
+          unset GITHUB_HEAD_REF GITHUB_BASE_REF
+          GITHUB_EVENT_NAME=push GITHUB_REF="refs/heads/${HEAD_REF}" \
+            npx semantic-release --dry-run --no-ci --branches "$HEAD_REF" | tee preview.log
           next="$(grep -oE 'The next release version is [0-9A-Za-z.+-]+' preview.log | awk '{print $NF}' || true)"
           {
             echo "## Release preview"
             echo
             if [[ -n "$next" ]]; then
               echo "Merging into main would publish **${next}** (tag v${next}) to npm as @orolab/agent-handoff-kit."
-            else
+            elif grep -q 'no relevant changes' preview.log; then
               echo "No releasable commits (feat, fix, perf, or a breaking change). Merging into main does not publish."
+            else
+              echo "The dry run did not reach the analysis step. See the log." >&2
+              exit 1
             fi
           } >> "$GITHUB_STEP_SUMMARY"
