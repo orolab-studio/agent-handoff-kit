@@ -78,3 +78,8 @@ Newest decisions stay with the older ones. Do not delete an entry. Mark it `supe
 - context: The owner wants every PR to carry a ticket reference, a backlog link, and, when there are any, screenshots and evidence artifacts, in both kits. The kit installed no PR template.
 - decision: The kit's own `.github/PULL_REQUEST_TEMPLATE.md` is installed into target repos (shared, not tool-specific). Sections: `Reference / Ticket` (required), `Backlog link` (`T<n>` from BACKLOG.md, `D<n>` from DECISIONS.md), `Summary`, `Acceptance`, `Screenshots / recordings (if any)`, `Evidence artifacts (if any)`, `Checklist`. Guidance lives in HTML comments so empty optional sections read as optional. The reviewer role reports an empty ticket as a finding and never an empty optional section.
 - consequences: Setup skips the template when the repo already has `pull_request_template.md` or `PULL_REQUEST_TEMPLATE.md` at the root, in `.github/`, or in `docs/`, or a `.github/PULL_REQUEST_TEMPLATE/` folder, and prints `skip .github/PULL_REQUEST_TEMPLATE.md (repo has its own PR template: <path>)`, because GitHub would pick only one. No CI check parses the PR body; the requirement is enforced by the reviewer role.
+
+## D12 - one MCP server ships with the kit: Context7, hosted remote
+- date: 2026-12-17
+- decision: The kit installs Context7 (https://mcp.context7.com/mcp) for Claude Code (.mcp.json), Cursor (.cursor/mcp.json), and Codex (templates/codex-mcp.toml snippet). No API key is committed; the server works keyless at a lower rate limit.
+- why: Agents guess library APIs from stale training data; current docs are the one external lookup every project needs. The hosted remote form needs no local install, and per-tool files keep --tool pruning honest.

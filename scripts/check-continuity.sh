@@ -179,6 +179,8 @@ PY
 if [[ "$has_claude" -eq 1 ]]; then parse_json .claude/settings.json; fi
 if [[ "$has_cursor" -eq 1 ]]; then parse_json .cursor/hooks.json; fi
 if [[ "$has_codex" -eq 1 ]]; then parse_json templates/codex-hooks.json; fi
+if [[ -f .mcp.json ]]; then parse_json .mcp.json; fi
+if [[ -f .cursor/mcp.json ]]; then parse_json .cursor/mcp.json; fi
 
 if [[ -f .claude/settings.json ]] && ! grep -F -q '.agents/hooks/' .claude/settings.json; then
   err ".claude/settings.json does not call .agents/hooks"

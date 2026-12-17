@@ -10,6 +10,7 @@
 #   PUBLISHING.md
 AGENTS.md
 CLAUDE.md
+.mcp.json
 .github/workflows/continuity.yml
 .github/PULL_REQUEST_TEMPLATE.md
 .cursor/rules/continuity.mdc
@@ -31,6 +32,7 @@ CLAUDE.md
 .claude/agents/debugger.md
 .claude/agents/handoff.md
 .cursor/hooks.json
+.cursor/mcp.json
 .cursor/agents/planner.md
 .cursor/agents/implementer.md
 .cursor/agents/tester.md
@@ -63,6 +65,7 @@ scripts/test.sh
 scripts/secret-scan.sh
 templates/adapter-pointer.md
 templates/codex-hooks.json
+templates/codex-mcp.toml
 templates/symlinks.txt
 templates/tools.txt
 templates/install-files.txt

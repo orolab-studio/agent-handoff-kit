@@ -1,0 +1,9 @@
+# Optional Codex MCP servers. Copy this snippet into .codex/config.toml
+# in a trusted project (or ~/.codex/config.toml). This kit does not
+# create a .codex directory.
+# Context7 serves up-to-date, version-specific library documentation.
+# It works without a key at a lower rate limit. For higher limits, add
+# a bearer token header from https://context7.com/dashboard:
+#   http_headers = { Authorization = "Bearer YOUR_API_KEY" }
+[mcp_servers.context7]
+url = "https://mcp.context7.com/mcp"

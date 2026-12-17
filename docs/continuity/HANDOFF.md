@@ -2,6 +2,14 @@
 
 Newest entries go at the top. Do not rewrite older entries.
 
+## 2026-12-17T21:50+07:00 - Muse
+
+- did: Added Context7 MCP (T9, D12). Claude Code gets .mcp.json, Cursor gets .cursor/mcp.json, Codex gets templates/codex-mcp.toml; all point at the hosted https://mcp.context7.com/mcp with no committed key. Installer manifests, tools.txt pruning, package.json files, check-continuity JSON parsing, test-install assertions, and the README MCP section updated.
+- half_done: none
+- blockers: none
+- exact_next: Do not invent work. A develop to main PR releases the next version.
+- commits: see the feat PR on develop
+
 ## 2026-12-09T08:10Z - grok-bot
 
 - did: Added a PR template (T8, D11). `.github/PULL_REQUEST_TEMPLATE.md` has a required `Reference / Ticket`, a `Backlog link` to the `T<n>` task and any `D<n>` decision, `Summary`, `Acceptance`, optional `Screenshots / recordings (if any)` and `Evidence artifacts (if any)`, and a checklist. HTML comments carry the guidance. Setup installs it (both `scripts/install.sh` and the Node installer) and skips it when the repo already has a PR template under another name. AGENTS.md (End) and the reviewer role treat the ticket as required and the other two as optional. Tests in `test/cli.test.js`.

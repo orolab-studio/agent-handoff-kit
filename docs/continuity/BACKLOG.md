@@ -43,3 +43,8 @@ Selection rule lives in AGENTS.md. Lower priority runs first. A `doing` task bea
 - status: done
 - priority: 80
 - acceptance: Setup installs `.github/PULL_REQUEST_TEMPLATE.md` with a required `Reference / Ticket`, a `Backlog link` to the `T<n>` task, and optional `Screenshots / recordings (if any)` and `Evidence artifacts (if any)` sections, and skips it when the repo already has a PR template under another name. The reviewer role and AGENTS.md treat the ticket as required and the other two as optional. bash scripts/test-install.sh passes.
+
+### T9 - Ship Context7 MCP for Claude Code, Cursor, and Codex
+- status: done
+- priority: 90
+- acceptance: Setup installs .mcp.json, .cursor/mcp.json, and templates/codex-mcp.toml pointing at the hosted Context7 server, --tool prunes them with their tool, check-continuity parses the JSON configs, and bash scripts/test-install.sh passes.
