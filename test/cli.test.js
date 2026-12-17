@@ -287,8 +287,12 @@ test('every tool file in the install list has a tool entry and symlinks stay lis
   const items = read('install-files.txt');
   const rules = read('tools.txt').map((line) => line.split(/\s+/));
   assert.ok(items.includes('templates/tools.txt'));
+  for (const mcpConfig of ['.mcp.json', '.cursor/mcp.json', 'templates/codex-mcp.toml']) {
+    assert.ok(items.includes(mcpConfig), `${mcpConfig} in install list`);
+    assert.match(fs.readFileSync(path.join(ROOT, mcpConfig), 'utf8'), /mcp\.context7\.com\/mcp/);
+  }
   for (const item of items) {
-    const isToolPath = item === 'CLAUDE.md' || item.startsWith('.claude/') || item.startsWith('.cursor/') || item === 'templates/codex-hooks.json';
+    const isToolPath = item === 'CLAUDE.md' || item === '.mcp.json' || item.startsWith('.claude/') || item.startsWith('.cursor/') || item === 'templates/codex-hooks.json' || item === 'templates/codex-mcp.toml';
     const owner = rules.find(([, rule]) => (rule.endsWith('/') ? item.startsWith(rule) : item === rule));
     assert.equal(Boolean(owner), isToolPath, `${item} tool entry`);
   }

@@ -9,6 +9,7 @@
   "files": [
     "AGENTS.md",
     "CLAUDE.md",
+    ".mcp.json",
     "README.md",
     "install.sh",
     ".gitignore",

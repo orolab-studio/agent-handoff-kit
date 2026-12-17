@@ -87,6 +87,26 @@ Skills live in `.agents/skills/` for Codex and Cursor. `.claude/skills/` symlink
 
 Other tools that auto-read `AGENTS.md` (for example OpenCode, Amp, Cline, and Kilo) still follow the protocol without extra files.
 
+## MCP servers
+
+The kit ships one MCP server, [Context7](https://context7.com), so every
+agent can pull up-to-date, version-specific library documentation instead
+of guessing APIs from training data. It is the hosted remote server, so
+there is nothing to install locally:
+
+| Tool | Config the kit installs |
+| --- | --- |
+| Claude Code | `.mcp.json` (project scope, HTTP transport) |
+| Cursor | `.cursor/mcp.json` |
+| OpenAI Codex | `templates/codex-mcp.toml`, a snippet to copy into `.codex/config.toml` in a trusted project; the kit does not create a `.codex` directory |
+
+All three point at `https://mcp.context7.com/mcp` and work without a key
+at a lower rate limit. For higher limits, get a key from the Context7
+dashboard and add it as a bearer token header in your local copy; never
+commit a real key. Ask for current docs in a prompt with `use context7`,
+or let the agent call the Context7 tools when it needs a library API.
+`--tool` installs only the MCP config of the tools you pick.
+
 On Windows, check the kit out with symlinks enabled (`git config core.symlinks true`) so `.claude/skills/` and the agent symlinks resolve.
 
 ## Lint and format
@@ -193,11 +213,13 @@ src/prune.js              remove unedited files of unselected tools; manifest
 test/{cli,prune}.test.js  node --test for the commands and pruning
 AGENTS.md                 canonical protocol, also what Codex reads
 CLAUDE.md                 @AGENTS.md import + pointer
+.mcp.json                 Context7 MCP server (Claude Code)
 .claude/settings.json     Claude Code hooks
 .claude/skills/*          symlinks -> ../../.agents/skills/*
 .claude/agents/*          symlinks -> ../../.agents/agents/*
 .cursor/rules/continuity.mdc
 .cursor/hooks.json        Cursor hooks
+.cursor/mcp.json          Context7 MCP server (Cursor)
 .cursor/agents/*          symlinks -> ../../.agents/agents/*
 .agents/skills/{continue,handoff,plan,bootstrap,roles}/SKILL.md
 .agents/agents/{planner,implementer,tester,reviewer,debugger,handoff}.md
@@ -213,6 +235,7 @@ docs/continuity/{VISION,STATUS,BACKLOG,NOW,DECISIONS,HANDOFF,README}.md
 docs/SOURCES.md
 templates/adapter-pointer.md
 templates/codex-hooks.json
+templates/codex-mcp.toml  Context7 MCP snippet for Codex
 templates/install-files.txt
 templates/tools.txt       which tool each file belongs to (for --tool)
 templates/gitignore-local.txt  local and runtime state, always appended to .gitignore
